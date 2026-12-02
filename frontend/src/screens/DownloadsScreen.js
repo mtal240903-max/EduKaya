@@ -1,25 +1,37 @@
-import React, { useState, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, SafeAreaView, Alert, ActivityIndicator } from 'react-native';
+import React, { useState, useCallback, useEffect } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  TouchableOpacity,
+  SafeAreaView,
+  Alert,
+  ActivityIndicator,
+  Dimensions,
+  Trash2,
+} from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Download,
   FileText,
   HardDrive,
-  ChevronDown,
   CheckCircle2,
-  MoreVertical,
-  Info,
-  Settings,
-  Layers,
   Eye,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Calendar,
+  BookOpen,
 } from 'lucide-react-native';
 import downloadService from '../services/downloadService';
 import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const MAX_DOWNLOADS = 20;
-const MAX_STORAGE_BYTES = 5 * 1024 * 1024 * 1024; // 5 Go, cohérent avec l'ancien design
+const MAX_STORAGE_BYTES = 5 * 1024 * 1024 * 1024; // 5 Go
 
 const formatSize = (bytes) => {
   if (!bytes) return '0 Mo';
@@ -29,6 +41,7 @@ const formatSize = (bytes) => {
 };
 
 const formatDate = (iso) => {
+  if (!iso) return '-';
   const d = new Date(iso);
   return d.toLocaleDateString('fr-FR');
 };
@@ -38,12 +51,14 @@ export default function DownloadsScreen({ navigation }) {
   const styles = getStyles(theme);
   const [selectedFilter, setSelectedFilter] = useState('Tous');
   const [files, setFiles] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const loadFiles = useCallback(async () => {
     try {
       const downloaded = await downloadService.getDownloaded();
-      setFiles(downloaded);
+      setFiles(downloaded || []);
+      setActiveIndex(0);
     } catch (error) {
       Alert.alert('Erreur', "Impossible de charger les téléchargements.");
     } finally {
@@ -51,20 +66,39 @@ export default function DownloadsScreen({ navigation }) {
     }
   }, []);
 
-  // Recharge à chaque fois que l'écran redevient actif (après un téléchargement depuis la Bibliothèque)
-  useFocusEffect(useCallback(() => { loadFiles(); }, [loadFiles]));
+  useFocusEffect(
+    useCallback(() => {
+      loadFiles();
+    }, [loadFiles])
+  );
+
+  const filteredFiles = files.filter((item) => {
+    if (selectedFilter === 'Tous') return true;
+    if (selectedFilter === 'Cours') return (item.categorie || '').toLowerCase().includes('cours');
+    if (selectedFilter === 'Exercices') return (item.categorie || '').toLowerCase().includes('exercice');
+    return true;
+  });
+
+  useEffect(() => {
+    if (activeIndex >= filteredFiles.length) {
+      setActiveIndex(Math.max(0, filteredFiles.length - 1));
+    }
+  }, [filteredFiles.length, activeIndex]);
+
+  const currentFile = filteredFiles[activeIndex] || null;
 
   const handleOpen = (item) => {
-    // On privilégie la visionneuse en ligne (url Cloudinary d'origine) ; si elle échoue
-    // (hors connexion), l'écran propose automatiquement d'ouvrir la copie locale.
-    navigation && navigation.navigate('DocumentViewer', {
-      url: item.url,
-      titre: item.titre,
-      localUri: item.localUri,
-    });
+    if (!item) return;
+    navigation &&
+      navigation.navigate('DocumentViewer', {
+        url: item.url,
+        titre: item.titre,
+        localUri: item.localUri,
+      });
   };
 
   const handleRemove = (item) => {
+    if (!item) return;
     Alert.alert('Supprimer ce fichier ?', item.titre, [
       { text: 'Annuler', style: 'cancel' },
       {
@@ -78,21 +112,22 @@ export default function DownloadsScreen({ navigation }) {
     ]);
   };
 
+  const handlePrev = () => {
+    if (filteredFiles.length === 0) return;
+    setActiveIndex((prev) => (prev > 0 ? prev - 1 : filteredFiles.length - 1));
+  };
+
+  const handleNext = () => {
+    if (filteredFiles.length === 0) return;
+    setActiveIndex((prev) => (prev < filteredFiles.length - 1 ? prev + 1 : 0));
+  };
+
   const totalSize = files.reduce((sum, f) => sum + (f.taille || 0), 0);
   const storageRatio = Math.min(totalSize / MAX_STORAGE_BYTES, 1);
-  const limitReached = files.length >= MAX_DOWNLOADS;
-
-  const filteredFiles = files.filter((item) => {
-    if (selectedFilter === 'Tous') return true;
-    if (selectedFilter === 'Cours') return (item.categorie || '').toLowerCase().includes('cours');
-    if (selectedFilter === 'Exercices') return (item.categorie || '').toLowerCase().includes('exercice');
-    return true;
-  });
 
   return (
     <LinearGradient colors={theme.gradient} style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-
         <AppHeader
           variant="root"
           rightActions={[
@@ -101,257 +136,438 @@ export default function DownloadsScreen({ navigation }) {
           ]}
         />
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-
-          {/* Titre de la section */}
-          <View style={styles.titleSection}>
-            <View style={styles.mainTitleRow}>
-              <Download color={theme.accentAlt} size={28} />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* En-tête compact pour laisser tout l'espace au fichier */}
+          <View style={styles.headerRow}>
+            <View style={styles.titleRow}>
+              <Download color={theme.accentAlt} size={24} />
               <Text style={styles.title}>Téléchargements</Text>
             </View>
-            <Text style={styles.subtitle}>
-              Accédez à vos documents hors connexion, même sans Internet.
-            </Text>
+            <View style={styles.storagePill}>
+              <HardDrive color={theme.accentAlt} size={14} />
+              <Text style={styles.storagePillText}>
+                {files.length}/{MAX_DOWNLOADS} • {formatSize(totalSize)}
+              </Text>
+            </View>
           </View>
 
-          {/* Cartes de statistiques / stock */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statCard}>
-              <View style={styles.statLeft}>
-                <View style={styles.circularProgressContainer}>
-                  <View style={styles.progressRing}>
-                    <Text style={styles.progressText}>{files.length}/{MAX_DOWNLOADS}</Text>
-                  </View>
-                </View>
-                <View>
-                  <Text style={styles.statCardTitle}>Documents téléchargés</Text>
-                  <Text style={styles.statCardSubtitle}>
-                    {limitReached
-                      ? 'Limite atteinte — supprime un document pour en ajouter un nouveau.'
-                      : `Vous pouvez encore télécharger ${MAX_DOWNLOADS - files.length} documents.`}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.storageCard}>
-              <View style={styles.storageHeader}>
-                <HardDrive color={theme.accentAlt} size={16} style={{ marginRight: 6 }} />
-                <Text style={styles.storageLabel}>Espace utilisé</Text>
-                <Text style={styles.storageValue}>{formatSize(totalSize)} / 5 Go</Text>
-              </View>
-              <View style={styles.progressBarBackground}>
-                <View style={[styles.progressBarFill, { width: `${storageRatio * 100}%` }]} />
-              </View>
-            </View>
+          <View style={styles.progressBarBackground}>
+            <View style={[styles.progressBarFill, { width: `${storageRatio * 100}%` }]} />
           </View>
 
           {/* Filtres */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filtersContainer}
+            contentContainerStyle={styles.filtersContent}
+          >
             {['Tous', 'Cours', 'Exercices'].map((filter) => {
               const isActive = selectedFilter === filter;
               return (
                 <TouchableOpacity
                   key={filter}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setSelectedFilter(filter)}
+                  onPress={() => {
+                    setSelectedFilter(filter);
+                    setActiveIndex(0);
+                  }}
                 >
-                  <Layers color={isActive ? '#FFFFFF' : theme.textSecondary} size={14} style={{ marginRight: 6 }} />
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{filter}</Text>
+                  <Layers
+                    color={isActive ? '#FFFFFF' : theme.textSecondary}
+                    size={14}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                    {filter}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
 
-          <View style={styles.listHeaderRow}>
-            <Text style={styles.sectionHeading}>Mes téléchargements</Text>
-            <TouchableOpacity style={styles.sortButton}>
-              <Text style={styles.sortButtonText}>Plus récents</Text>
-              <ChevronDown color={theme.textSecondary} size={14} style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
-          </View>
+          {/* Barre de navigation entre fichiers (1 seul fichier visible à la fois) */}
+          {!loading && filteredFiles.length > 0 && (
+            <View style={styles.pagerRow}>
+              <TouchableOpacity style={styles.pagerBtn} onPress={handlePrev}>
+                <ChevronLeft color={theme.textPrimary} size={20} />
+                <Text style={styles.pagerBtnText}>Précédent</Text>
+              </TouchableOpacity>
 
+              <Text style={styles.pagerCounter}>
+                Fichier {activeIndex + 1} / {filteredFiles.length}
+              </Text>
+
+              <TouchableOpacity style={styles.pagerBtn} onPress={handleNext}>
+                <Text style={styles.pagerBtnText}>Suivant</Text>
+                <ChevronRight color={theme.textPrimary} size={20} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Zone principale : un seul fichier en très grande taille */}
           {loading ? (
-            <ActivityIndicator color={theme.accentAlt} style={{ marginTop: 30 }} />
-          ) : filteredFiles.length === 0 ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator size="large" color={theme.accentAlt} />
+            </View>
+          ) : !currentFile ? (
             <View style={styles.emptyState}>
-              <Download color={theme.borderStrong} size={40} />
+              <Download color={theme.borderStrong} size={48} />
               <Text style={styles.emptyText}>Aucun document téléchargé pour l'instant.</Text>
               <Text style={styles.emptySubtext}>
                 Va dans la Bibliothèque et appuie sur l'icône de téléchargement d'un document.
               </Text>
             </View>
           ) : (
-            filteredFiles.map((item) => (
+            <View style={styles.singleFileCard}>
+              <View style={styles.badgeTopRow}>
+                <View style={styles.fileTypeBadge}>
+                  <Text style={styles.fileTypeText}>{currentFile.categorie || 'Document'}</Text>
+                </View>
+                <View style={styles.statusRow}>
+                  <CheckCircle2 color={theme.success} size={15} style={{ marginRight: 5 }} />
+                  <Text style={styles.statusText}>Disponible hors ligne</Text>
+                </View>
+              </View>
+
               <TouchableOpacity
-                key={item.id}
-                style={styles.documentCard}
-                activeOpacity={0.85}
-                onPress={() => handleOpen(item)}
+                activeOpacity={0.9}
+                onPress={() => handleOpen(currentFile)}
+                style={styles.heroPreviewBox}
               >
-                <View style={styles.docCardLeft}>
-                  <View style={[styles.docIconBox, { backgroundColor: theme.mode === 'dark' ? '#38BDF820' : 'rgba(8, 145, 178, 0.12)', borderColor: theme.mode === 'dark' ? '#38BDF850' : 'rgba(8, 145, 178, 0.3)' }]}>
-                    <FileText color={theme.accentAlt} size={22} />
+                <View
+                  style={[
+                    styles.largeIconCircle,
+                    {
+                      backgroundColor:
+                        theme.mode === 'dark'
+                          ? 'rgba(56, 189, 248, 0.14)'
+                          : 'rgba(8, 145, 178, 0.12)',
+                      borderColor:
+                        theme.mode === 'dark'
+                          ? 'rgba(56, 189, 248, 0.4)'
+                          : 'rgba(8, 145, 178, 0.35)',
+                    },
+                  ]}
+                >
+                  <FileText color={theme.accentAlt} size={76} />
+                </View>
+                <Text style={styles.heroTapHint}>Appuyer pour ouvrir en plein écran</Text>
+              </TouchableOpacity>
+
+              <View style={styles.heroDetails}>
+                <Text style={styles.docTitleLarge} numberOfLines={3}>
+                  {currentFile.titre}
+                </Text>
+
+                <View style={styles.metaLine}>
+                  <BookOpen color={theme.accentAlt} size={16} style={{ marginRight: 6 }} />
+                  <Text style={styles.docMetaLarge}>
+                    {[currentFile.matiere, currentFile.niveau, currentFile.semestre]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </Text>
+                </View>
+
+                <View style={styles.infoGrid}>
+                  <View style={styles.infoBox}>
+                    <Text style={styles.infoLabel}>Taille</Text>
+                    <Text style={styles.infoValue}>{formatSize(currentFile.taille)}</Text>
                   </View>
-                  <View style={styles.docInfos}>
-                    <Text style={styles.docTitle} numberOfLines={1}>{item.titre}</Text>
-                    <Text style={styles.docMeta}>
-                      {item.matiere}  •  {item.niveau}  •  {item.semestre}
-                    </Text>
-                    <View style={styles.docSubMetaRow}>
-                      <View style={styles.fileTypeBadge}>
-                        <Text style={styles.fileTypeText}>{item.categorie || 'Document'}</Text>
-                      </View>
-                      <Text style={styles.docDetailsText}>{formatSize(item.taille)}</Text>
-                      <Text style={styles.docDetailsText}>📅 {formatDate(item.downloadedAt)}</Text>
+                  <View style={styles.infoBox}>
+                    <Text style={styles.infoLabel}>Téléchargé le</Text>
+                    <View style={styles.dateInline}>
+                      <Calendar color={theme.textSecondary} size={13} style={{ marginRight: 4 }} />
+                      <Text style={styles.infoValue}>{formatDate(currentFile.downloadedAt)}</Text>
                     </View>
                   </View>
                 </View>
-
-                <View style={styles.docCardRight}>
-                  <TouchableOpacity style={styles.openIconButton} onPress={() => handleOpen(item)}>
-                    <Eye color={theme.accentAlt} size={16} />
-                  </TouchableOpacity>
-                  <View style={styles.statusRow}>
-                    <CheckCircle2 color={theme.success} size={12} style={{ marginRight: 4 }} />
-                    <Text style={styles.statusText}>Disponible hors ligne</Text>
-                  </View>
-                  <TouchableOpacity style={styles.moreButton} onPress={() => handleRemove(item)}>
-                    <MoreVertical color={theme.textMuted} size={18} />
-                  </TouchableOpacity>
-                </View>
-              </TouchableOpacity>
-            ))
-          )}
-
-          {limitReached && (
-            <View style={styles.alertCard}>
-              <View style={styles.alertLeft}>
-                <View style={styles.alertIconBox}>
-                  <Info color={theme.accentAlt} size={18} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.alertTitle}>Limite atteinte</Text>
-                  <Text style={styles.alertSubtitle}>
-                    Vous avez atteint la limite de {MAX_DOWNLOADS} documents téléchargés. Supprimez un document pour en télécharger un nouveau.
-                  </Text>
-                </View>
               </View>
-              <TouchableOpacity style={styles.manageButton} onPress={loadFiles}>
-                <Settings color="#FFFFFF" size={14} style={{ marginRight: 6 }} />
-                <Text style={styles.manageButtonText}>Actualiser</Text>
-              </TouchableOpacity>
+
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  style={styles.primaryOpenButton}
+                  onPress={() => handleOpen(currentFile)}
+                >
+                  <Eye color="#FFFFFF" size={20} style={{ marginRight: 8 }} />
+                  <Text style={styles.primaryOpenText}>Ouvrir le fichier</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.deleteButton}
+                  onPress={() => handleRemove(currentFile)}
+                >
+                  <Trash2 color="#EF4444" size={20} />
+                </TouchableOpacity>
+              </View>
             </View>
           )}
-
         </ScrollView>
       </SafeAreaView>
     </LinearGradient>
   );
 }
 
-const getStyles = (theme) => StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 120 },
-  titleSection: { marginBottom: 20, marginTop: 5 },
-  mainTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  title: { fontSize: 26, fontWeight: '800', color: theme.textPrimary, marginLeft: 10 },
-  subtitle: { fontSize: 13, color: theme.textSecondary, lineHeight: 18 },
-
-  statsContainer: {
-    backgroundColor: theme.surface, borderRadius: 20, padding: 16,
-    borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 20,
-  },
-  statCard: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  statLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  circularProgressContainer: { marginRight: 14 },
-  progressRing: {
-    width: 54, height: 54, borderRadius: 27,
-    borderWidth: 4, borderColor: theme.accentAlt, borderLeftColor: theme.success,
-    justifyContent: 'center', alignItems: 'center', backgroundColor: theme.surfaceAlt,
-  },
-  progressText: { fontSize: 12, fontWeight: '800', color: theme.textPrimary },
-  statCardTitle: { fontSize: 15, fontWeight: '700', color: theme.textPrimary, marginBottom: 2 },
-  statCardSubtitle: { fontSize: 11, color: theme.textSecondary },
-
-  storageCard: {
-    backgroundColor: theme.surfaceAlt, borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: theme.borderStrong,
-  },
-  storageHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  storageLabel: { fontSize: 12, color: theme.textSecondary, flex: 1 },
-  storageValue: { fontSize: 12, fontWeight: '700', color: theme.accentAlt },
-  progressBarBackground: { height: 6, backgroundColor: theme.surface, borderRadius: 3, overflow: 'hidden' },
-  progressBarFill: { height: '100%', backgroundColor: theme.accentAlt, borderRadius: 3 },
-
-  filtersContainer: { flexDirection: 'row', marginBottom: 20, maxHeight: 42 },
-  filterChip: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface,
-    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, marginRight: 10,
-    borderWidth: 1, borderColor: theme.borderStrong, height: 38,
-  },
-  filterChipActive: { backgroundColor: theme.accentAlt, borderColor: theme.accentAlt },
-  filterChipText: { color: theme.textSecondary, fontSize: 13, fontWeight: '600' },
-  filterChipTextActive: { color: '#FFFFFF', fontWeight: '700' },
-
-  listHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  sectionHeading: { fontSize: 16, fontWeight: '700', color: theme.textPrimary },
-  sortButton: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface,
-    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
-    borderWidth: 1, borderColor: theme.borderStrong,
-  },
-  sortButtonText: { fontSize: 11, color: theme.textSecondary, fontWeight: '600' },
-
-  emptyState: { alignItems: 'center', paddingVertical: 40 },
-  emptyText: { color: theme.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 12, textAlign: 'center' },
-  emptySubtext: { color: theme.textMuted, fontSize: 12, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 },
-
-  documentCard: {
-    backgroundColor: theme.surface, borderRadius: 16, padding: 14,
-    borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 12,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  docCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 },
-  docIconBox: {
-    width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
-    marginRight: 12, borderWidth: 1,
-  },
-  docInfos: { flex: 1 },
-  docTitle: { fontSize: 14, fontWeight: '700', color: theme.textPrimary, marginBottom: 3 },
-  docMeta: { fontSize: 11, color: theme.textSecondary, marginBottom: 6 },
-  docSubMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  fileTypeBadge: {
-    backgroundColor: theme.surfaceAlt, paddingHorizontal: 6, paddingVertical: 2,
-    borderRadius: 4, marginRight: 8, borderWidth: 1, borderColor: theme.borderStrong,
-  },
-  fileTypeText: { fontSize: 9, fontWeight: '700', color: theme.accentAlt },
-  docDetailsText: { fontSize: 10, color: theme.textMuted, marginRight: 8 },
-
-  docCardRight: { alignItems: 'flex-end', justifyContent: 'space-between', height: '100%' },
-  openIconButton: {
-    width: 28, height: 28, borderRadius: 8, backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(8, 145, 178, 0.1)',
-    justifyContent: 'center', alignItems: 'center', marginBottom: 6,
-  },
-  statusRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  statusText: { fontSize: 9, color: theme.success, fontWeight: '600' },
-  moreButton: { padding: 2 },
-
-  alertCard: {
-    backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.08)' : 'rgba(8, 145, 178, 0.06)', borderRadius: 16, padding: 16,
-    borderWidth: 1, borderColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(8, 145, 178, 0.25)', marginTop: 10,
-  },
-  alertLeft: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
-  alertIconBox: {
-    width: 30, height: 30, borderRadius: 8, backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(8, 145, 178, 0.12)',
-    justifyContent: 'center', alignItems: 'center', marginRight: 10, marginTop: 2,
-  },
-  alertTitle: { fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginBottom: 2 },
-  alertSubtitle: { fontSize: 11, color: theme.textSecondary, lineHeight: 16 },
-  manageButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: theme.accentAlt, borderRadius: 10, paddingVertical: 10,
-  },
-  manageButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-});
+const getStyles = (theme) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    safeArea: { flex: 1 },
+    scrollContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    title: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      marginLeft: 8,
+    },
+    storagePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+    },
+    storagePillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: theme.textSecondary,
+      marginLeft: 5,
+    },
+    progressBarBackground: {
+      height: 5,
+      backgroundColor: theme.surface,
+      borderRadius: 3,
+      overflow: 'hidden',
+      marginBottom: 12,
+    },
+    progressBarFill: {
+      height: '100%',
+      backgroundColor: theme.accentAlt,
+      borderRadius: 3,
+    },
+    filtersContainer: { maxHeight: 40, marginBottom: 12 },
+    filtersContent: { alignItems: 'center' },
+    filterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      marginRight: 10,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+    },
+    filterChipActive: {
+      backgroundColor: theme.accentAlt,
+      borderColor: theme.accentAlt,
+    },
+    filterChipText: {
+      color: theme.textSecondary,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    filterChipTextActive: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    pagerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    pagerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+    },
+    pagerBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      marginHorizontal: 4,
+    },
+    pagerCounter: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: theme.accentAlt,
+    },
+    centerBox: {
+      flex: 1,
+      minHeight: SCREEN_HEIGHT * 0.55,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyState: {
+      minHeight: SCREEN_HEIGHT * 0.55,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 24,
+    },
+    emptyText: {
+      color: theme.textSecondary,
+      fontSize: 15,
+      fontWeight: '700',
+      marginTop: 14,
+      textAlign: 'center',
+    },
+    emptySubtext: {
+      color: theme.textMuted,
+      fontSize: 13,
+      marginTop: 8,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    singleFileCard: {
+      width: SCREEN_WIDTH - 32,
+      minHeight: SCREEN_HEIGHT * 0.62,
+      backgroundColor: theme.surface,
+      borderRadius: 24,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+      justifyContent: 'space-between',
+    },
+    badgeTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    fileTypeBadge: {
+      backgroundColor: theme.surfaceAlt,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+    },
+    fileTypeText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: theme.accentAlt,
+    },
+    statusRow: { flexDirection: 'row', alignItems: 'center' },
+    statusText: {
+      fontSize: 12,
+      color: theme.success,
+      fontWeight: '700',
+    },
+    heroPreviewBox: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 24,
+    },
+    largeIconCircle: {
+      width: 144,
+      height: 144,
+      borderRadius: 36,
+      borderWidth: 1.5,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    heroTapHint: {
+      fontSize: 12,
+      color: theme.textMuted,
+      fontWeight: '600',
+    },
+    heroDetails: {
+      marginBottom: 16,
+    },
+    docTitleLarge: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      lineHeight: 28,
+      marginBottom: 10,
+    },
+    metaLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    docMetaLarge: {
+      fontSize: 14,
+      color: theme.textSecondary,
+      fontWeight: '600',
+      flex: 1,
+    },
+    infoGrid: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    infoBox: {
+      flex: 1,
+      backgroundColor: theme.surfaceAlt,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: theme.borderStrong,
+    },
+    infoLabel: {
+      fontSize: 11,
+      color: theme.textMuted,
+      marginBottom: 4,
+    },
+    infoValue: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.textPrimary,
+    },
+    dateInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    primaryOpenButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.accentAlt,
+      paddingVertical: 15,
+      borderRadius: 16,
+    },
+    primaryOpenText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    deleteButton: {
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.35)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+  });
