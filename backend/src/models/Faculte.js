@@ -7,6 +7,8 @@ const faculteSchema = new mongoose.Schema({
   // 🟢 Logo de la faculté, téléversé par le Super Admin (Cloudinary, dossier
   // 'edukaya-logos'). Affiché sur l'écran d'entrée de la Bibliothèque.
   logoUrl: { type: String, default: null },
+  // 🟢 Note à partir de laquelle une UE est validée dans cette faculté (sur 20).
+  seuilValidation: { type: Number, default: 10, min: 0, max: 20 },
   actif: { type: Boolean, default: true }
 }, {
   timestamps: true

@@ -16,6 +16,8 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 import PromoCarousel from '../components/PromoCarousel';
+import ProfileReminder from '../components/ProfileReminder';
+import BulletinShortcut from '../components/BulletinShortcut';
 import { FEATURES } from '../config/features';
 import libraryService from '../services/libraryService';
 import downloadService from '../services/downloadService';
@@ -129,6 +131,8 @@ export default function HomeScreen({ navigation }) {
         
         {/* 🟢 Page de garde : affiches EduKaya qui défilent automatiquement */}
         <PromoCarousel />
+        <ProfileReminder navigation={navigation} />
+        <BulletinShortcut navigation={navigation} />
 
         {/* Message de bienvenue personnalisé */}
         <View style={styles.welcomeContainer}>
@@ -145,7 +149,7 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="search" size={20} color={theme.textMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Rechercher un document, une matière, un sujet..."
+            placeholder="Rechercher un document, une UE, un sujet..."
             placeholderTextColor={theme.textMuted}
           />
           <TouchableOpacity style={styles.filterButton} activeOpacity={0.8}>

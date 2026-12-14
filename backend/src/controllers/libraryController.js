@@ -2,12 +2,14 @@ const mongoose = require('mongoose');
 const Document = require('../models/Document');
 const Matiere = require('../models/Matiere');
 const Chapitre = require('../models/Chapitre');
+const Ecu = require('../models/Ecu');
 const User = require('../models/User');
 const { getAccessibleMatiereIds } = require('../utils/accessControl');
 const { browseHierarchy, rollUpCounts } = require('../utils/browseHierarchy');
 const { fromMatiere, fromChapitre } = require('../utils/breadcrumb');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { isCloudinaryConfigured } = require('../config/cloudinary');
+const { canMatiere, ZONE_FORBIDDEN_MESSAGE } = require('../utils/adminZones');
 const { uploadBufferToCloudinary } = require('../utils/cloudinaryUpload');
 
 // Peuple la chaîne complète (matiere → semestre → niveau → option → faculte) pour
@@ -17,11 +19,12 @@ const MATIERE_CHAIN = {
   populate: { path: 'semestre', populate: { path: 'niveau', populate: { path: 'option', populate: { path: 'faculte' } } } }
 };
 // Matière (avec toute sa chaîne parente) + chapitre optionnel
-const HIERARCHY_POPULATE = [MATIERE_CHAIN, { path: 'chapitre' }];
+const HIERARCHY_POPULATE = [MATIERE_CHAIN, { path: 'chapitre' }, { path: 'ecu' }];
 
 function withBreadcrumb(doc) {
   const obj = doc.toObject ? doc.toObject() : doc;
   obj.matiereBreadcrumb = fromMatiere(obj.matiere);
+  if (obj.ecu) obj.ecuNom = obj.ecu.nom;
   if (obj.chapitre) obj.chapitreBreadcrumb = fromChapitre({ ...obj.chapitre, matiere: obj.matiere });
   return obj;
 }
@@ -54,11 +57,12 @@ const shuffleInPlace = (arr, seed) => {
 
 exports.getDocuments = async (req, res) => {
   try {
-    const { matiere, chapitre, categorie, search } = req.query;
+    const { matiere, chapitre, ecu, categorie, search } = req.query;
     let filter = { statut: 'actif' };
 
     if (matiere) filter.matiere = matiere;
     if (chapitre) filter.chapitre = chapitre;
+    if (ecu) filter.ecu = ecu;
     if (categorie) filter.categorie = categorie;
 
     if (search) {
@@ -164,30 +168,43 @@ exports.getFavoriteDocuments = async (req, res) => {
   }
 };
 
-async function validateHierarchyRefs({ matiere, chapitre }) {
+async function validateHierarchyRefs({ matiere, chapitre, ecu }) {
   const matiereDoc = await Matiere.findById(matiere);
-  if (!matiereDoc) throw new Error('Matière introuvable — sélectionne-la depuis la liste.');
+  if (!matiereDoc) throw new Error('UE introuvable — sélectionne-la depuis la liste.');
   if (chapitre) {
     const chapitreDoc = await Chapitre.findById(chapitre);
     if (!chapitreDoc) throw new Error('Chapitre introuvable.');
     if (chapitreDoc.matiere.toString() !== matiere) {
-      throw new Error("Ce chapitre n'appartient pas à la matière sélectionnée.");
+      throw new Error("Ce chapitre n'appartient pas à l'UE sélectionnée.");
+    }
+  }
+  if (ecu) {
+    const ecuDoc = await Ecu.findById(ecu);
+    if (!ecuDoc) throw new Error('ECU introuvable.');
+    if (ecuDoc.matiere.toString() !== String(matiere)) {
+      throw new Error("Cet ECU n'appartient pas à l'UE sélectionnée.");
     }
   }
 }
 
+// Un champ facultatif vide (formulaire / multipart) devient "pas de valeur".
+const emptyToUndefined = (v) => (v === '' || v === 'null' || v === null ? undefined : v);
+
 // (Admin, scope bibliotheque) Ajouter un nouveau document
 exports.createDocument = async (req, res) => {
   try {
-    const { titre, description, auteur, matiere, chapitre, categorie, annee, taille, url, miniature, droitsAcces } = req.body;
+    const { titre, description, auteur, matiere, categorie, annee, taille, url, miniature, droitsAcces } = req.body;
+    const chapitre = emptyToUndefined(req.body.chapitre);
+    const ecu = emptyToUndefined(req.body.ecu);
 
     if (!matiere) {
       return res.status(400).json({ status: 'error', message: 'La matière est requise (sélectionne-la dans la liste).' });
     }
-    await validateHierarchyRefs({ matiere, chapitre });
+    await validateHierarchyRefs({ matiere, chapitre, ecu });
+    if (!(await canMatiere(req, matiere))) return res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
 
     const newDocument = await Document.create({
-      titre, description, auteur, matiere, chapitre, categorie,
+      titre, description, auteur, matiere, chapitre, ecu, categorie,
       annee, taille, url, miniature, droitsAcces,
       publiePar: req.user.id
     });
@@ -220,17 +237,20 @@ exports.uploadDocument = async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Aucun fichier reçu.' });
     }
 
-    const { titre, description, auteur, matiere, chapitre, categorie, annee, miniature, droitsAcces } = req.body;
+    const { titre, description, auteur, matiere, categorie, annee, miniature, droitsAcces } = req.body;
+    const chapitre = emptyToUndefined(req.body.chapitre);
+    const ecu = emptyToUndefined(req.body.ecu);
 
     if (!titre || !matiere || !categorie) {
       return res.status(400).json({ status: 'error', message: 'Titre, matière et catégorie sont requis.' });
     }
-    await validateHierarchyRefs({ matiere, chapitre });
+    await validateHierarchyRefs({ matiere, chapitre, ecu });
+    if (!(await canMatiere(req, matiere))) return res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
 
     const uploaded = await uploadBufferToCloudinary(req.file.buffer);
 
     const newDocument = await Document.create({
-      titre, description, auteur, matiere, chapitre, categorie,
+      titre, description, auteur, matiere, chapitre, ecu, categorie,
       annee: annee ? Number(annee) : undefined,
       taille: uploaded.bytes,
       url: uploaded.secure_url,
@@ -251,8 +271,11 @@ exports.updateDocument = async (req, res) => {
   try {
     const existing = await Document.findById(req.params.id);
     if (!existing) return res.status(404).json({ status: 'error', message: 'Document introuvable.' });
+    // Il faut avoir la main sur la matière actuelle ET sur la nouvelle si elle change.
+    if (!(await canMatiere(req, existing.matiere))) return res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
+    if (req.body.matiere && !(await canMatiere(req, req.body.matiere))) return res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
 
-    const allowedFields = ['titre', 'description', 'auteur', 'matiere', 'chapitre', 'categorie', 'annee', 'taille', 'url', 'miniature', 'droitsAcces', 'statut'];
+    const allowedFields = ['titre', 'description', 'auteur', 'matiere', 'chapitre', 'ecu', 'categorie', 'annee', 'taille', 'url', 'miniature', 'droitsAcces', 'statut'];
     const updates = {};
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
@@ -260,6 +283,7 @@ exports.updateDocument = async (req, res) => {
 
     // En multipart tout arrive en texte : on normalise les valeurs "vides".
     if ('chapitre' in updates && (updates.chapitre === '' || updates.chapitre === 'null')) updates.chapitre = null;
+    if ('ecu' in updates && (updates.ecu === '' || updates.ecu === 'null')) updates.ecu = null;
     if ('annee' in updates) {
       if (updates.annee === '' || updates.annee === null || updates.annee === 'null') updates.annee = null;
       else if (Number.isNaN(Number(updates.annee))) {
@@ -279,10 +303,15 @@ exports.updateDocument = async (req, res) => {
     if (updates.matiere && updates.matiere !== oldMatiere && !('chapitre' in updates)) {
       updates.chapitre = null;
     }
-    if (updates.matiere || 'chapitre' in updates) {
+    // Idem pour l'ECU : celui de l'ancienne UE ne peut pas rester.
+    if (updates.matiere && updates.matiere !== oldMatiere && !('ecu' in updates)) {
+      updates.ecu = null;
+    }
+    if (updates.matiere || 'chapitre' in updates || 'ecu' in updates) {
       await validateHierarchyRefs({
         matiere: updates.matiere || oldMatiere,
-        chapitre: 'chapitre' in updates ? updates.chapitre : existing.chapitre?.toString()
+        chapitre: 'chapitre' in updates ? updates.chapitre : existing.chapitre?.toString(),
+        ecu: 'ecu' in updates ? updates.ecu : existing.ecu?.toString()
       });
     }
 

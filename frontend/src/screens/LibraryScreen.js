@@ -28,7 +28,7 @@ const BROWSE_LEVELS = [
   { key: 'options',   title: 'Choisis ton option',   singular: 'option',   icon: 'git-branch-outline' },
   { key: 'niveaux',   title: 'Choisis ton niveau',   singular: 'niveau',   icon: 'school-outline' },
   { key: 'semestres', title: 'Choisis ton semestre', singular: 'semestre', icon: 'calendar-outline' },
-  { key: 'matieres',  title: 'Choisis ta matière',   singular: 'matière',  icon: 'book-outline' },
+  { key: 'matieres',  title: 'Choisis ton UE',       singular: 'UE',  icon: 'book-outline' },
 ];
 
 export default function LibraryScreen({ navigation }) {
@@ -117,7 +117,10 @@ export default function LibraryScreen({ navigation }) {
 
   const handleOpenNode = (node) => {
     if (node.locked) {
-      Alert.alert('Contenu réservé', "Tu n'as pas accès à ce contenu pour le moment.");
+      const msg = currentLevel.key === 'facultes' ? "Cette faculté n'est pas la tienne : tu ne peux ouvrir que ta propre faculté."
+        : currentLevel.key === 'options' ? "Cette option n'est pas la tienne : tu peux ouvrir ton option et le tronc commun."
+        : "Tu n'as pas accès à ce contenu pour le moment (semestre trop éloigné ou abonnement requis).";
+      Alert.alert('Accès réservé', msg);
       return;
     }
     setPath((prev) => [...prev, { level: currentLevel.key, id: node._id, nom: node.nom }]);
@@ -333,7 +336,7 @@ export default function LibraryScreen({ navigation }) {
             <Ionicons name="search-outline" size={18} color={theme.textMuted} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Rechercher une épreuve, une matière, un auteur..."
+              placeholder="Rechercher une épreuve, une UE, un auteur..."
               placeholderTextColor={theme.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}

@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import hierarchyService from '../services/hierarchyService';
 
 // Sélecteur générique pour rattacher un document/une question/un plan à
-// l'arborescence académique. `level` ∈ 'semestres' | 'matieres' | 'chapitres'.
+// l'arborescence académique. `level` ∈ 'semestres' | 'matieres' (= UE) | 'ecus' | 'chapitres'.
 // Si `filterParentId` est fourni, ne propose que les éléments dont le parent
-// immédiat correspond (ex: chapitres d'une matière donnée).
+// immédiat correspond (ex: chapitres ou ECU d'une UE donnée).
 export default function HierarchyPicker({ level, value, onChange, filterParentId, label, placeholder, initialLabel }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);

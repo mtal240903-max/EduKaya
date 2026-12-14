@@ -17,6 +17,8 @@ import { ALL_SCOPES, SCOPE_LABELS } from './dashboard/constants';
 import styles from './dashboard/styles';
 import StatCard from './dashboard/StatCard';
 import AdminForm from './dashboard/AdminForm';
+import ZonePicker from './dashboard/ZonePicker';
+import AcademicProfileForm from '../../components/AcademicProfileForm';
 import DocumentForm from './dashboard/DocumentForm';
 import PlanForm from './dashboard/PlanForm';
 import AssignSubscriptionForm from './dashboard/AssignSubscriptionForm';
@@ -44,6 +46,9 @@ export default function AdminDashboardScreen({ navigation }) {
   const [administrators, setAdministrators] = useState([]);
   const [auditLog, setAuditLog] = useState([]);
   const [showAdminForm, setShowAdminForm] = useState(false);
+  const [parcoursEditing, setParcoursEditing] = useState(null); // id de l'étudiant dont on corrige le parcours
+  const [zonesEditing, setZonesEditing] = useState(null); // { adminId, zones } en cours de modification
+  const [savingZones, setSavingZones] = useState(false);
   const [showDocumentForm, setShowDocumentForm] = useState(false);
   const [editingDocId, setEditingDocId] = useState(null); // épreuve en cours de modification
   const [plans, setPlans] = useState([]);
@@ -278,6 +283,26 @@ export default function AdminDashboardScreen({ navigation }) {
     }
   };
 
+  const handleSaveParcours = async (userId, payload) => {
+    await adminService.updateUserAcademic(userId, payload); // l'erreur éventuelle est affichée par le formulaire
+    setParcoursEditing(null);
+    loadData();
+  };
+
+  const handleSaveZones = async () => {
+    if (!zonesEditing) return;
+    try {
+      setSavingZones(true);
+      await adminService.updateAdminZones(zonesEditing.adminId, zonesEditing.zones);
+      setZonesEditing(null);
+      loadData();
+    } catch (error) {
+      Alert.alert('Erreur', error.message || 'Mise à jour impossible.');
+    } finally {
+      setSavingZones(false);
+    }
+  };
+
   const handleDeleteQuestion = (question) => {
     Alert.alert('Supprimer cette question ?', question.question, [
       { text: 'Annuler', style: 'cancel' },
@@ -368,9 +393,32 @@ export default function AdminDashboardScreen({ navigation }) {
                   <Text style={styles.tag}>{user.role}</Text>
                   {user.banni && <Text style={[styles.tag, styles.tagDanger]}>Suspendu</Text>}
                 </View>
+                {user.role === 'student' && (
+                  <Text style={styles.cardSubtitle}>
+                    {user.semestreActuel
+                      ? `${user.faculte?.nom || '—'} · ${user.option?.nom || '—'} · S${user.semestreActuel}`
+                      : 'Parcours non choisi'}
+                  </Text>
+                )}
               </View>
             </View>
+            {parcoursEditing === user._id && (
+              <View style={{ marginTop: 8 }}>
+                <AcademicProfileForm
+                  colors={{ text: '#e2e8f0', muted: '#64748b', border: '#1e293b', surface: '#0b1120', accent: '#00f2fe', onAccent: '#070b14' }}
+                  initial={{ faculte: user.faculte?._id, option: user.option?._id, semestreActuel: user.semestreActuel }}
+                  submitLabel="Enregistrer le parcours"
+                  onSubmit={(payload) => handleSaveParcours(user._id, payload)}
+                />
+              </View>
+            )}
             <View style={styles.cardActions}>
+              {user.role === 'student' && hasScope('utilisateurs') && (
+                <TouchableOpacity style={styles.actionBtn} onPress={() => setParcoursEditing(parcoursEditing === user._id ? null : user._id)}>
+                  <Ionicons name="school-outline" size={16} color="#00f2fe" />
+                  <Text style={styles.actionBtnText}>{parcoursEditing === user._id ? 'Fermer' : 'Parcours'}</Text>
+                </TouchableOpacity>
+              )}
               {user.role !== 'super-admin' && hasScope('utilisateurs') && (
                 <TouchableOpacity style={styles.actionBtn} onPress={() => handleToggleBan(user)}>
                   <Ionicons name={user.banni ? 'checkmark-circle-outline' : 'ban-outline'} size={16} color="#00f2fe" />
@@ -571,7 +619,7 @@ export default function AdminDashboardScreen({ navigation }) {
           <View style={styles.formCard}>
             <Text style={styles.cardTitle}>Arborescence académique</Text>
             <Text style={styles.cardSubtitle}>
-              Faculté → Option → Niveau → Semestre → Matière → Chapitre. C'est cette structure
+              Faculté → Option → Niveau → Semestre → UE → ECU / Chapitre. C'est cette structure
               que les Admin Documents, Admin Révision et Admin Abonnements utiliseront pour
               rattacher leur contenu — ils ne peuvent pas la créer eux-mêmes.
             </Text>
@@ -623,6 +671,48 @@ export default function AdminDashboardScreen({ navigation }) {
                         </TouchableOpacity>
                       );
                     })}
+                  </View>
+                )}
+
+                {admin.role !== 'super-admin' && (
+                  <View style={{ marginTop: 10 }}>
+                    {zonesEditing?.adminId === admin._id ? (
+                      <>
+                        <ZonePicker
+                          zones={zonesEditing.zones}
+                          onChange={(zones) => setZonesEditing({ adminId: admin._id, zones })}
+                        />
+                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                          <TouchableOpacity style={[styles.submitFormBtn, { flex: 1 }]} onPress={handleSaveZones} disabled={savingZones}>
+                            {savingZones ? <ActivityIndicator color="#070b14" /> : <Text style={styles.submitFormBtnText}>Enregistrer les zones</Text>}
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.scopeChip} onPress={() => setZonesEditing(null)}>
+                            <Text style={styles.scopeChipText}>Annuler</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={styles.formLabel}>Zones de travail</Text>
+                        {(admin.adminZones || []).length === 0 ? (
+                          <Text style={styles.formHint}>Aucune zone : cet administrateur ne peut rien modifier dans les documents, la révision ni les abonnements.</Text>
+                        ) : (
+                          <View style={styles.tagsRow}>
+                            {admin.adminZones.map((z) => (
+                              <View key={`${z.level}:${z.ref}`} style={[styles.scopeChip, styles.scopeChipActive]}>
+                                <Text style={[styles.scopeChipText, styles.scopeChipTextActive]}>{z.label}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                        <TouchableOpacity
+                          style={[styles.scopeChip, { alignSelf: 'flex-start', marginTop: 8 }]}
+                          onPress={() => setZonesEditing({ adminId: admin._id, zones: (admin.adminZones || []).map((z) => ({ ...z })) })}
+                        >
+                          <Text style={styles.scopeChipText}>Modifier les zones</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
                 )}
               </View>

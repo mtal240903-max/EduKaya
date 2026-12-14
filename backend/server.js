@@ -22,6 +22,7 @@ const revisionRoutes = require('./src/routes/revisionRoutes'); // 🟢 Révision
 const subscriptionRoutes = require('./src/routes/subscriptionRoutes'); // 🟢 Abonnements
 const hierarchyRoutes = require('./src/routes/hierarchyRoutes'); // 🟢 Arborescence académique
 const paymentRoutes = require('./src/routes/paymentRoutes'); // 🟢 Paiement FedaPay
+const bulletinRoutes = require('./src/routes/bulletinRoutes'); // 🟢 Bulletin de notes (privé)
 
 // Déclarez vos routes AVANT de lancer le serveur
 app.use('/api/library', libraryRoutes);
@@ -30,6 +31,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/revision', revisionRoutes);
 app.use('/api', subscriptionRoutes); // expose /api/plans et /api/admin/plans|subscriptions
 app.use('/api/hierarchy', hierarchyRoutes);
+app.use('/api/bulletin', bulletinRoutes);
 app.use('/api', paymentRoutes); // expose /api/subscriptions/checkout|me, /api/payments/:id, /api/webhooks/fedapay
 
 // 🔒 Gestionnaire d'erreurs global — doit être déclaré APRÈS toutes les routes

@@ -5,6 +5,7 @@ const Niveau = require('../models/Niveau');
 const Semestre = require('../models/Semestre');
 const Matiere = require('../models/Matiere');
 const { getAccessibleMatiereIds, getAccessibleSemestreIds } = require('./accessControl');
+const { profileState, allowedOptionIds, canBrowseChildren } = require('./academicAccess');
 
 // 🟢 Navigation selon la structure académique du Super Admin, partagée par la
 // Bibliothèque (on compte des documents) et la Révision (on compte des questions) :
@@ -51,6 +52,12 @@ async function browseHierarchy(req, res, { model, match, countField }) {
       return res.status(400).json({ status: 'error', message: 'parentId est requis pour ce niveau.' });
     }
 
+    // 🟢 Un étudiant n'ouvre que sa faculté / son option (+ tronc commun) : refus côté serveur.
+    if (req.user.role === 'student' && def.parentField) {
+      const gate = await canBrowseChildren(req.user, levelName, parentId);
+      if (!gate.ok) return res.status(403).json({ status: 'error', message: gate.message });
+    }
+
     const filter = { actif: true };
     if (def.parentField) filter[def.parentField] = parentId;
     const items = await def.Model.find(filter).sort({ nom: 1 }).lean();
@@ -86,9 +93,21 @@ async function browseHierarchy(req, res, { model, match, countField }) {
     const counts = rollUpCounts(perMatiere, maps, targetIndex);
 
     const accessibleSemestreSet = isStudent ? new Set(accessibleSemestreIds) : null;
+
+    // Verrous « faculté / option » pour l'affichage (les facultés restent TOUTES visibles).
+    const restricted = isStudent && profileState(req.user) !== 'legacy';
+    let ownFaculte = null; let ownOptions = null;
+    if (restricted) {
+      const u = req.user;
+      ownFaculte = u.faculte ? String(u.faculte) : null;
+      if (levelName === 'options' && u.faculte) ownOptions = new Set(await allowedOptionIds(u));
+    }
     const result = items.map((it) => {
       const out = { _id: it._id, nom: it.nom, [countField]: counts.get(String(it._id)) || 0 };
       if (levelName === 'facultes') out.logoUrl = it.logoUrl || null;
+      if (restricted && levelName === 'facultes') out.locked = String(it._id) !== ownFaculte;
+      if (restricted && levelName === 'options') out.locked = !(ownOptions && ownOptions.has(String(it._id)));
+      if (levelName === 'options') out.troncCommun = !!it.troncCommun;
       if (isStudent && levelName === 'semestres') out.locked = !accessibleSemestreSet.has(String(it._id));
       if (isStudent && levelName === 'matieres') out.locked = !accessibleSemestreSet.has(String(parentId));
       return out;

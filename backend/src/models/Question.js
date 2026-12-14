@@ -7,6 +7,7 @@ const questionSchema = new mongoose.Schema({
   // 🟢 Rattachement obligatoire à l'arborescence académique (plus de texte libre).
   matiere: { type: mongoose.Schema.Types.ObjectId, ref: 'Matiere', required: true },
   chapitre: { type: mongoose.Schema.Types.ObjectId, ref: 'Chapitre' }, // optionnel
+  ecu: { type: mongoose.Schema.Types.ObjectId, ref: 'Ecu' }, // optionnel : rangement dans un ECU de l'UE
 
   question: { type: String, required: true, trim: true },
   options: {

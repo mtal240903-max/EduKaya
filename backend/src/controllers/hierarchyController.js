@@ -4,10 +4,13 @@ const Niveau = require('../models/Niveau');
 const Semestre = require('../models/Semestre');
 const Matiere = require('../models/Matiere');
 const Chapitre = require('../models/Chapitre');
-const { fromSemestre, fromMatiere, fromChapitre } = require('../utils/breadcrumb');
+const Ecu = require('../models/Ecu');
+const { fromSemestre, fromMatiere, fromChapitre, fromEcu } = require('../utils/breadcrumb');
+const { ueCreditsMap, semestreCreditsMap } = require('../utils/ueCredits');
 const { isCloudinaryConfigured } = require('../config/cloudinary');
 const { uploadBufferToCloudinary } = require('../utils/cloudinaryUpload');
 const { looksLikeImage } = require('../middleware/uploadMiddleware');
+const { zoneSetsFor } = require('../utils/adminZones');
 
 // 🟢 Un seul contrôleur pour les 6 niveaux plutôt que 6 fichiers quasi identiques.
 // Chaque niveau connaît son modèle Mongoose, le nom du champ qui référence son
@@ -18,9 +21,43 @@ const LEVELS = {
   options:   { Model: Option,   parentField: 'faculte',  parentLevel: 'facultes', childLevel: 'niveaux' },
   niveaux:   { Model: Niveau,   parentField: 'option',   parentLevel: 'options',  childLevel: 'semestres' },
   semestres: { Model: Semestre, parentField: 'niveau',   parentLevel: 'niveaux',  childLevel: 'matieres' },
-  matieres:  { Model: Matiere,  parentField: 'semestre', parentLevel: 'semestres', childLevel: 'chapitres' },
+  // « matieres » = les UE de l'app. Une UE peut avoir des chapitres ET des ECU.
+  matieres:  { Model: Matiere,  parentField: 'semestre', parentLevel: 'semestres', childLevel: 'chapitres', otherChildren: ['ecus'] },
   chapitres: { Model: Chapitre, parentField: 'matiere',  parentLevel: 'matieres', childLevel: null },
+  ecus:      { Model: Ecu,      parentField: 'matiere',  parentLevel: 'matieres', childLevel: null },
 };
+
+// 🟢 Champs numériques supplémentaires que le Super Admin peut régler, par niveau.
+const EXTRA_FIELDS = {
+  facultes:  { seuilValidation: { min: 0, max: 20 } },
+  options:   { troncCommun: { boolean: true } },
+  semestres: { numero: { min: 1, max: 12, integer: true, nullable: true } },
+  matieres:  { credits: { min: 0 } },
+  ecus:      { credits: { min: 0 }, poidsTD: { min: 0, max: 100 }, poidsDevoir: { min: 0, max: 100 } },
+};
+
+// Lit et valide les champs supplémentaires du corps de requête. Renvoie { values } ou { error }.
+// Pour un ECU, si un seul des deux poids est donné, l'autre complète à 100 %.
+function pickExtras(levelName, body) {
+  const spec = EXTRA_FIELDS[levelName] || {};
+  const values = {};
+  for (const [key, rule] of Object.entries(spec)) {
+    if (body[key] === undefined) continue;
+    if (rule.boolean) { values[key] = body[key] === true || body[key] === 'true'; continue; }
+    if ((body[key] === null || body[key] === '') && rule.nullable) { values[key] = null; continue; }
+    const n = Number(body[key]);
+    if (body[key] === '' || body[key] === null || Number.isNaN(n)) return { error: `Valeur invalide pour "${key}".` };
+    if (rule.min !== undefined && n < rule.min) return { error: `"${key}" doit être au moins ${rule.min}.` };
+    if (rule.max !== undefined && n > rule.max) return { error: `"${key}" doit être au plus ${rule.max}.` };
+    if (rule.integer && !Number.isInteger(n)) return { error: `"${key}" doit être un nombre entier.` };
+    values[key] = n;
+  }
+  if (levelName === 'ecus') {
+    if (values.poidsTD !== undefined && values.poidsDevoir === undefined) values.poidsDevoir = 100 - values.poidsTD;
+    if (values.poidsDevoir !== undefined && values.poidsTD === undefined) values.poidsTD = 100 - values.poidsDevoir;
+  }
+  return { values };
+}
 
 function resolveLevel(req, res) {
   const level = LEVELS[req.params.level];
@@ -46,7 +83,17 @@ exports.getLevel = async (req, res) => {
     if (req.user.role === 'student') filter.actif = true;
 
     const items = await level.Model.find(filter).sort({ nom: 1 });
-    res.status(200).json({ status: 'success', count: items.length, items });
+
+    // Crédits calculés : par UE (somme de ses ECU) et par semestre (somme de ses UE).
+    let out = items;
+    if (req.params.level === 'matieres') {
+      const map = await ueCreditsMap(items);
+      out = items.map((i) => ({ ...i.toObject(), ...map.get(String(i._id)) }));
+    } else if (req.params.level === 'semestres') {
+      const map = await semestreCreditsMap(items.map((i) => i._id));
+      out = items.map((i) => ({ ...i.toObject(), creditsTotal: map.get(String(i._id)) || 0 }));
+    }
+    res.status(200).json({ status: 'success', count: out.length, items: out });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }
@@ -67,6 +114,9 @@ exports.createLevelItem = async (req, res) => {
     }
 
     const payload = { nom: nom.trim() };
+    const extras = pickExtras(req.params.level, req.body);
+    if (extras.error) return res.status(400).json({ status: 'error', message: extras.error });
+    Object.assign(payload, extras.values);
     if (level.parentField) {
       const parent = await LEVELS[level.parentLevel].Model.findById(parentId);
       if (!parent) return res.status(404).json({ status: 'error', message: 'Élément parent introuvable.' });
@@ -79,26 +129,38 @@ exports.createLevelItem = async (req, res) => {
     if (error.code === 11000) {
       return res.status(400).json({ status: 'error', message: 'Ce nom existe déjà à ce niveau.' });
     }
+    if (error.name === 'ValidationError') return res.status(400).json({ status: 'error', message: Object.values(error.errors)[0].message });
     res.status(500).json({ status: 'error', message: error.message });
   }
 };
 
-// PUT /api/hierarchy/:level/:id — Body: { nom } (Super-Admin uniquement)
+// PUT /api/hierarchy/:level/:id — Body: { nom?, + champs numériques du niveau } (Super-Admin uniquement)
 exports.updateLevelItem = async (req, res) => {
   try {
     const level = resolveLevel(req, res);
     if (!level) return;
 
     const { nom } = req.body;
-    if (!nom || !nom.trim()) {
-      return res.status(400).json({ status: 'error', message: 'Le nom est requis.' });
+    if (nom !== undefined && (!nom || !nom.trim())) {
+      return res.status(400).json({ status: 'error', message: 'Le nom ne peut pas être vide.' });
+    }
+    const extras = pickExtras(req.params.level, req.body);
+    if (extras.error) return res.status(400).json({ status: 'error', message: extras.error });
+    if (nom === undefined && Object.keys(extras.values).length === 0) {
+      return res.status(400).json({ status: 'error', message: 'Rien à modifier.' });
     }
 
-    const item = await level.Model.findByIdAndUpdate(req.params.id, { nom: nom.trim() }, { new: true, runValidators: true });
+    // save() (et non findByIdAndUpdate) : les validations du modèle s'appliquent
+    // sur l'état final (ex. poids TD + Devoir = 100 % pour un ECU).
+    const item = await level.Model.findById(req.params.id);
     if (!item) return res.status(404).json({ status: 'error', message: 'Élément introuvable.' });
+    if (nom !== undefined) item.nom = nom.trim();
+    Object.assign(item, extras.values);
+    await item.save();
 
     res.status(200).json({ status: 'success', message: 'Mis à jour.', item });
   } catch (error) {
+    if (error.name === 'ValidationError') return res.status(400).json({ status: 'error', message: Object.values(error.errors)[0].message });
     if (error.code === 11000) {
       return res.status(400).json({ status: 'error', message: 'Ce nom existe déjà à ce niveau.' });
     }
@@ -134,6 +196,10 @@ exports.getFlatList = async (req, res) => {
   try {
     const { level } = req.params;
 
+    // 🟢 Un admin ne voit dans les sélecteurs que ses zones de travail (les étudiants
+    // et le Super Admin ne sont pas restreints ici).
+    const sets = req.user.role === 'admin' ? await zoneSetsFor(req) : null;
+
     if (level === 'semestres') {
       const semestres = await Semestre.find({ actif: true }).populate({
         path: 'niveau',
@@ -142,6 +208,7 @@ exports.getFlatList = async (req, res) => {
       });
       const items = semestres
         .filter((s) => s.niveau && s.niveau.option && s.niveau.option.faculte)
+        .filter((s) => !sets || sets.semestreIds.has(s._id.toString()))
         .map((s) => ({ _id: s._id, nom: s.nom, parentId: s.niveau._id, breadcrumb: fromSemestre(s) }));
       return res.status(200).json({ status: 'success', count: items.length, items });
     }
@@ -154,6 +221,7 @@ exports.getFlatList = async (req, res) => {
       });
       const items = matieres
         .filter((m) => m.semestre)
+        .filter((m) => !sets || sets.matiereIds.has(m._id.toString()))
         .map((m) => ({ _id: m._id, nom: m.nom, parentId: m.semestre._id, breadcrumb: fromMatiere(m) }));
       return res.status(200).json({ status: 'success', count: items.length, items });
     }
@@ -166,7 +234,21 @@ exports.getFlatList = async (req, res) => {
       });
       const items = chapitres
         .filter((c) => c.matiere)
+        .filter((c) => !sets || sets.matiereIds.has(c.matiere._id.toString()))
         .map((c) => ({ _id: c._id, nom: c.nom, parentId: c.matiere._id, breadcrumb: fromChapitre(c) }));
+      return res.status(200).json({ status: 'success', count: items.length, items });
+    }
+
+    if (level === 'ecus') {
+      const ecus = await Ecu.find({ actif: true }).populate({
+        path: 'matiere',
+        match: { actif: true },
+        populate: { path: 'semestre', populate: { path: 'niveau', populate: { path: 'option', populate: { path: 'faculte' } } } }
+      });
+      const items = ecus
+        .filter((e) => e.matiere)
+        .filter((e) => !sets || sets.matiereIds.has(e.matiere._id.toString()))
+        .map((e) => ({ _id: e._id, nom: e.nom, parentId: e.matiere._id, credits: e.credits, breadcrumb: fromEcu(e) }));
       return res.status(200).json({ status: 'success', count: items.length, items });
     }
 
@@ -182,9 +264,10 @@ exports.deleteLevelItem = async (req, res) => {
     const level = resolveLevel(req, res);
     if (!level) return;
 
-    if (level.childLevel) {
-      const ChildModel = LEVELS[level.childLevel].Model;
-      const childField = LEVELS[level.childLevel].parentField;
+    const childLevels = [level.childLevel, ...(level.otherChildren || [])].filter(Boolean);
+    for (const childName of childLevels) {
+      const ChildModel = LEVELS[childName].Model;
+      const childField = LEVELS[childName].parentField;
       const childCount = await ChildModel.countDocuments({ [childField]: req.params.id });
       if (childCount > 0) {
         return res.status(400).json({
@@ -242,3 +325,5 @@ exports.removeFaculteLogo = async (req, res) => {
     res.status(500).json({ status: 'error', message: error.message });
   }
 };
+
+exports._pickExtras = pickExtras; // exposé pour les tests

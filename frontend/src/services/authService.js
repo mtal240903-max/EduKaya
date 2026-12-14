@@ -65,6 +65,20 @@ export const authService = {
     return data.user;
   },
 
+  // Premier choix du parcours : { faculte, option, semestre }
+  async setAcademic(payload) {
+    const data = await unwrap(api.put('/auth/me/academic', payload));
+    await AsyncStorage.setItem('user', JSON.stringify(data.user));
+    return data.user;
+  },
+
+  // Passage au semestre suivant (limité à une fois par période de 4 mois côté serveur)
+  async nextSemester() {
+    const data = await unwrap(api.post('/auth/me/next-semester'));
+    await AsyncStorage.setItem('user', JSON.stringify(data.user));
+    return data.user;
+  },
+
   async changePassword(currentPassword, newPassword) {
     const data = await unwrap(api.patch('/auth/me/password', { currentPassword, newPassword }));
     // Le serveur invalide le refreshToken existant par précaution : on nettoie la

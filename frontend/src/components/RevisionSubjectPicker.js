@@ -16,9 +16,9 @@ const LEVELS = [
   { key: 'matieres',  title: 'Choisis la matière à réviser', singular: 'matière', icon: 'book-outline' },
 ];
 
-// 🟢 Sélecteur de matière pour la Révision : Faculté → Option → Niveau → Semestre → Matière.
-//   onSelect(null)                       → « Toutes mes matières »
-//   onSelect({ _id, nom, path })         → une matière précise (path = « FSA › Zootechnie › L2 › S3 »)
+// 🟢 Sélecteur d'UE pour la Révision : Faculté → Option → Niveau → Semestre → UE.
+//   onSelect(null)                       → « Toutes mes UE »
+//   onSelect({ _id, nom, path })         → une UE précise (path = « FSA › Zootechnie › L2 › S3 »)
 //   onClose()                            → fermer sans rien changer
 export default function RevisionSubjectPicker({ onSelect, onClose }) {
   const { theme } = useTheme();
@@ -36,7 +36,7 @@ export default function RevisionSubjectPicker({ onSelect, onClose }) {
       const res = await revisionService.browse(level.key, parentId);
       setNodes(res.items);
     } catch (error) {
-      Alert.alert('Erreur', error.message || 'Impossible de charger les matières.');
+      Alert.alert('Erreur', error.message || 'Impossible de charger les UE.');
     } finally {
       setLoading(false);
     }
@@ -57,12 +57,15 @@ export default function RevisionSubjectPicker({ onSelect, onClose }) {
 
   const handlePress = (node) => {
     if (node.locked) {
-      Alert.alert('Contenu réservé', "Tu n'as pas accès à ce contenu pour le moment.");
+      const msg = level.key === 'facultes' ? "Cette faculté n'est pas la tienne : tu ne peux ouvrir que ta propre faculté."
+        : level.key === 'options' ? "Cette option n'est pas la tienne : tu peux ouvrir ton option et le tronc commun."
+        : "Tu n'as pas accès à ce contenu pour le moment (semestre trop éloigné ou abonnement requis).";
+      Alert.alert('Accès réservé', msg);
       return;
     }
     if (level.key === 'matieres') {
       if (!node.questionCount) {
-        Alert.alert('Pas encore de questions', "Cette matière n'a pas encore de questions de révision.");
+        Alert.alert('Pas encore de questions', "Cette UE n'a pas encore de questions de révision.");
         return;
       }
       onSelect({ _id: node._id, nom: node.nom, path: path.map((p) => p.nom).join(' › ') });
@@ -136,7 +139,7 @@ export default function RevisionSubjectPicker({ onSelect, onClose }) {
               <TouchableOpacity style={[styles.row, styles.allRow]} activeOpacity={0.85} onPress={() => onSelect(null)}>
                 <View style={styles.iconTile}><Ionicons name="layers-outline" size={20} color={theme.accent} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>Toutes mes matières</Text>
+                  <Text style={styles.name}>Toutes mes UE</Text>
                   <Text style={styles.count}>Mélange les questions de tout ce à quoi tu as accès</Text>
                 </View>
               </TouchableOpacity>

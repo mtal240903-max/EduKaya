@@ -81,7 +81,7 @@ export default function RevisionScreen({ navigation }) {
           Alert.alert(
             'Aucune question disponible',
             subject
-              ? `Il n'y a pas encore de questions pour « ${subject.nom} ». Choisis une autre matière ou reviens plus tard !`
+              ? `Il n'y a pas encore de questions pour « ${subject.nom} ». Choisis une autre UE ou reviens plus tard !`
               : "Il n'y a pas encore de questions disponibles. Reviens plus tard !"
           );
         }
@@ -355,13 +355,13 @@ export default function RevisionScreen({ navigation }) {
               </View>
 
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Matières</Text>
+                <Text style={styles.sectionTitle}>UE</Text>
               </View>
 
               {bySubject.length === 0 ? (
                 <View style={styles.emptySubjects}>
                   <Text style={styles.emptySubjectsText}>
-                    Commence une session pour voir apparaître tes matières ici.
+                    Commence une session pour voir apparaître tes UE ici.
                   </Text>
                 </View>
               ) : (
@@ -393,21 +393,21 @@ export default function RevisionScreen({ navigation }) {
                 </View>
               )}
 
-              <Text style={styles.selectorLabel}>Matière à réviser</Text>
+              <Text style={styles.selectorLabel}>UE à réviser</Text>
               <TouchableOpacity style={styles.subjectSelector} activeOpacity={0.85} onPress={() => setView('choix')}>
                 <View style={styles.selectorIconBox}>
                   <Layers color={theme.accentAlt} size={20} />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.selectorTitle} numberOfLines={1}>
-                    {selectedSubject ? selectedSubject.nom : 'Toutes mes matières'}
+                    {selectedSubject ? selectedSubject.nom : 'Toutes mes UE'}
                   </Text>
                   <Text style={styles.selectorSubtitle} numberOfLines={1}>
-                    {selectedSubject ? (selectedSubject.path || 'Matière choisie') : 'Appuie pour choisir une matière précise'}
+                    {selectedSubject ? (selectedSubject.path || 'UE choisie') : 'Appuie pour choisir une UE précise'}
                   </Text>
                 </View>
                 {selectedSubject ? (
-                  <TouchableOpacity onPress={() => setSelectedSubject(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Réviser toutes les matières">
+                  <TouchableOpacity onPress={() => setSelectedSubject(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Réviser toutes les UE">
                     <X color={theme.textSecondary} size={18} />
                   </TouchableOpacity>
                 ) : (

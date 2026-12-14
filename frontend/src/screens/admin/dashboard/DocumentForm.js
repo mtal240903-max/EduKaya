@@ -14,7 +14,7 @@ import styles from './styles';
 //
 // 🟢 Deux modes : création (sans `document`) ou MODIFICATION d'une épreuve déjà
 // publiée (`document` fourni) — possible à tout moment : titre, description,
-// auteur, matière/chapitre, catégorie, année, et même le fichier lui-même
+// auteur, UE/ECU/chapitre, catégorie, année, et même le fichier lui-même
 // (optionnel : sans nouveau fichier, l'ancien est conservé).
 export default function DocumentForm({ onSubmit, document: editing = null, onCancel }) {
   const isEdit = !!editing;
@@ -23,6 +23,7 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
   const [auteur, setAuteur] = useState(editing?.auteur || '');
   const [matiereId, setMatiereId] = useState(editing?.matiere?._id || null);
   const [chapitreId, setChapitreId] = useState(editing?.chapitre?._id || null);
+  const [ecuId, setEcuId] = useState(editing?.ecu?._id || null);
   const [categorie, setCategorie] = useState(editing?.categorie || '');
   const [annee, setAnnee] = useState(isEdit ? (editing?.annee ? String(editing.annee) : '') : String(new Date().getFullYear()));
   const [file, setFile] = useState(null);
@@ -41,7 +42,7 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
 
   const handleSubmit = async () => {
     if (!titre.trim() || !matiereId || !categorie.trim()) {
-      Alert.alert('Formulaire incomplet', 'Titre, matière et catégorie sont requis.');
+      Alert.alert('Formulaire incomplet', 'Titre, UE et catégorie sont requis.');
       return;
     }
     if (!file && !isEdit) {
@@ -59,6 +60,7 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
           auteur: auteur.trim(),
           matiere: matiereId,
           chapitre: chapitreId || '',   // '' = aucun chapitre
+          ecu: ecuId || '',             // '' = aucun ECU
           categorie: categorie.trim(),
           annee: annee ? parseInt(annee, 10) : '',
         };
@@ -70,7 +72,7 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
           Object.entries(fields).forEach(([k, v]) => formData.append(k, String(v)));
           result = await libraryService.updateDocumentWithFile(editing._id, formData, setUploadProgress);
         } else {
-          result = await libraryService.updateDocument(editing._id, { ...fields, chapitre: chapitreId || null, annee: annee ? parseInt(annee, 10) : null });
+          result = await libraryService.updateDocument(editing._id, { ...fields, chapitre: chapitreId || null, ecu: ecuId || null, annee: annee ? parseInt(annee, 10) : null });
         }
         await onSubmit(result.document);
         return;
@@ -86,6 +88,7 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
           auteur: auteur.trim() || undefined,
           matiere: matiereId,
           chapitre: chapitreId || undefined,
+          ecu: ecuId || undefined,
           categorie: categorie.trim(),
           annee: annee ? parseInt(annee, 10) : undefined,
         },
@@ -120,11 +123,20 @@ export default function DocumentForm({ onSubmit, document: editing = null, onCan
 
       <HierarchyPicker
         level="matieres"
-        label="Matière *"
-        placeholder="Sélectionner la matière..."
+        label="UE *"
+        placeholder="Sélectionner l'UE..."
         value={matiereId}
         initialLabel={editing?.matiereBreadcrumb}
-        onChange={(id) => { setMatiereId(id); setChapitreId(null); }}
+        onChange={(id) => { setMatiereId(id); setChapitreId(null); setEcuId(null); }}
+      />
+      <HierarchyPicker
+        level="ecus"
+        label="ECU (optionnel)"
+        placeholder="Sélectionner un ECU..."
+        value={ecuId}
+        initialLabel={editing?.ecu?.nom}
+        onChange={setEcuId}
+        filterParentId={matiereId}
       />
       <HierarchyPicker
         level="chapitres"

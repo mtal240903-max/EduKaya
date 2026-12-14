@@ -3,6 +3,9 @@ const Abonnement = require('../models/Abonnement');
 const Semestre = require('../models/Semestre');
 const User = require('../models/User');
 const { fromSemestre } = require('../utils/breadcrumb');
+const { canSemestre, semestreFilterFor, ZONE_FORBIDDEN_MESSAGE } = require('../utils/adminZones');
+
+const forbiddenZone = (res) => res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
 
 const SEMESTRE_POPULATE = { path: 'semestre', populate: { path: 'niveau', populate: { path: 'option', populate: { path: 'faculte' } } } };
 
@@ -29,7 +32,10 @@ exports.getPublicPlans = async (req, res) => {
 // GET /api/admin/plans — tous les plans, y compris désactivés (Admin Abonnements)
 exports.getAllPlans = async (req, res) => {
   try {
-    const plans = await Plan.find({}).populate(SEMESTRE_POPULATE).sort({ createdAt: -1 });
+    const filter = {};
+    const semestreScope = await semestreFilterFor(req);
+    if (semestreScope !== undefined) filter.semestre = semestreScope;
+    const plans = await Plan.find(filter).populate(SEMESTRE_POPULATE).sort({ createdAt: -1 });
     res.status(200).json({ status: 'success', count: plans.length, plans: plans.map(withBreadcrumb) });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
@@ -48,6 +54,7 @@ exports.createPlan = async (req, res) => {
     if (!semestreDoc) {
       return res.status(404).json({ status: 'error', message: 'Semestre introuvable — sélectionne-le depuis la liste.' });
     }
+    if (!(await canSemestre(req, semestre))) return forbiddenZone(res);
 
     const plan = await Plan.create({
       nom, description, prix, devise: devise || 'XOF', dureeJours, semestre,
@@ -70,9 +77,15 @@ exports.updatePlan = async (req, res) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
     });
 
+    const existing = await Plan.findById(req.params.id);
+    if (!existing) return res.status(404).json({ status: 'error', message: 'Plan introuvable.' });
+    // Il faut avoir la main sur le semestre actuel ET sur le nouveau s'il change.
+    if (!(await canSemestre(req, existing.semestre))) return forbiddenZone(res);
+
     if (updates.semestre) {
       const semestreDoc = await Semestre.findById(updates.semestre);
       if (!semestreDoc) return res.status(404).json({ status: 'error', message: 'Semestre introuvable.' });
+      if (!(await canSemestre(req, updates.semestre))) return forbiddenZone(res);
     }
 
     const plan = await Plan.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
@@ -87,6 +100,10 @@ exports.updatePlan = async (req, res) => {
 // DELETE /api/admin/plans/:id — refusé si des abonnements existent encore sur ce plan
 exports.deletePlan = async (req, res) => {
   try {
+    const target = await Plan.findById(req.params.id);
+    if (!target) return res.status(404).json({ status: 'error', message: 'Plan introuvable.' });
+    if (!(await canSemestre(req, target.semestre))) return forbiddenZone(res);
+
     const usageCount = await Abonnement.countDocuments({ plan: req.params.id });
     if (usageCount > 0) {
       return res.status(400).json({
@@ -123,6 +140,8 @@ exports.getSubscriptions = async (req, res) => {
 
     let filter = {};
     if (statut) filter.statut = statut;
+    const semestreScope = await semestreFilterFor(req);
+    if (semestreScope !== undefined) filter.semestre = semestreScope;
 
     const subscriptions = await Abonnement.find(filter)
       .populate('user', 'nom email')
@@ -154,6 +173,7 @@ exports.createSubscription = async (req, res) => {
 
     const plan = await Plan.findById(planId);
     if (!plan) return res.status(404).json({ status: 'error', message: 'Plan introuvable.' });
+    if (!(await canSemestre(req, plan.semestre))) return forbiddenZone(res);
 
     const dateDebut = new Date();
     const dateFin = new Date(dateDebut.getTime() + plan.dureeJours * 24 * 60 * 60 * 1000);
@@ -176,12 +196,15 @@ exports.createSubscription = async (req, res) => {
 // PATCH /api/admin/subscriptions/:id/cancel
 exports.cancelSubscription = async (req, res) => {
   try {
+    const target = await Abonnement.findById(req.params.id);
+    if (!target) return res.status(404).json({ status: 'error', message: 'Abonnement introuvable.' });
+    if (!(await canSemestre(req, target.semestre))) return forbiddenZone(res);
+
     const abonnement = await Abonnement.findByIdAndUpdate(
       req.params.id,
       { statut: 'annule' },
       { new: true }
     );
-    if (!abonnement) return res.status(404).json({ status: 'error', message: 'Abonnement introuvable.' });
 
     res.status(200).json({ status: 'success', message: 'Abonnement annulé.', subscription: abonnement });
   } catch (error) {
@@ -192,11 +215,13 @@ exports.cancelSubscription = async (req, res) => {
 // GET /api/admin/subscriptions/stats
 exports.getSubscriptionStats = async (req, res) => {
   try {
+    const semestreScope = await semestreFilterFor(req);
+    const scope = semestreScope !== undefined ? { semestre: semestreScope } : {};
     const [totalActifs, totalExpires, totalAnnules, abonnementsActifs] = await Promise.all([
-      Abonnement.countDocuments({ statut: 'actif' }),
-      Abonnement.countDocuments({ statut: 'expire' }),
-      Abonnement.countDocuments({ statut: 'annule' }),
-      Abonnement.find({ statut: 'actif' }).populate('plan', 'prix devise')
+      Abonnement.countDocuments({ ...scope, statut: 'actif' }),
+      Abonnement.countDocuments({ ...scope, statut: 'expire' }),
+      Abonnement.countDocuments({ ...scope, statut: 'annule' }),
+      Abonnement.find({ ...scope, statut: 'actif' }).populate('plan', 'prix devise')
     ]);
 
     const revenuMensuelEstime = abonnementsActifs.reduce((sum, a) => sum + (a.plan?.prix || 0), 0);

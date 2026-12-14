@@ -10,8 +10,9 @@ export const hierarchyService = {
   getLevel: (level, parentId) => unwrap(api.get(`/hierarchy/${level}`, { params: parentId ? { parentId } : {} })),
   // Liste plate avec fil d'Ariane, pour les sélecteurs de formulaires (level: semestres|matieres|chapitres)
   getFlatList: (level) => unwrap(api.get(`/hierarchy/flat/${level}`)),
-  createLevelItem: (level, nom, parentId) => unwrap(api.post(`/hierarchy/${level}`, { nom, parentId })),
-  updateLevelItem: (level, id, nom) => unwrap(api.put(`/hierarchy/${level}/${id}`, { nom })),
+  // `extra` = champs numériques propres au niveau (seuilValidation, numero, credits, poidsTD, poidsDevoir)
+  createLevelItem: (level, nom, parentId, extra = {}) => unwrap(api.post(`/hierarchy/${level}`, { nom, parentId, ...extra })),
+  updateLevelItem: (level, id, nom, extra = {}) => unwrap(api.put(`/hierarchy/${level}/${id}`, { ...(nom !== undefined ? { nom } : {}), ...extra })),
   toggleLevelItem: (level, id) => unwrap(api.patch(`/hierarchy/${level}/${id}/toggle`)),
   deleteLevelItem: (level, id) => unwrap(api.delete(`/hierarchy/${level}/${id}`)),
 

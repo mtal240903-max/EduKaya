@@ -33,17 +33,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // utilisateur (`_id` pour un utilisateur "générique", `id` pour l'utilisateur
 // connecté) a déjà causé un bug silencieux côté frontend — une seule convention
 // partout élimine ce risque.
-const publicUser = (user) => ({
-  _id: user._id,
-  nom: user.nom,
-  email: user.email,
-  niveau: user.niveau,
-  filiere: user.filiere,
-  avatarUrl: user.avatarUrl || null,
-  role: user.role,
-  adminScopes: user.adminScopes || [],
-  banni: user.banni
-});
+const { publicUser } = require('../utils/publicUser');
 
 // Inscription
 exports.register = async (req, res) => {
@@ -100,7 +90,7 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email: (email || '').toLowerCase() });
+    const user = await User.findOne({ email: (email || '').toLowerCase() }).populate('faculte', 'nom').populate('option', 'nom');
     if (!user) {
       return res.status(400).json({ status: 'error', message: 'Identifiants invalides.' });
     }
@@ -162,6 +152,7 @@ exports.refresh = async (req, res) => {
     user.refreshToken = tokens.refreshToken;
     await user.save();
 
+    await user.populate([{ path: 'faculte', select: 'nom' }, { path: 'option', select: 'nom' }]);
     res.status(200).json({ status: 'success', ...tokens, user: publicUser(user) });
   } catch (error) {
     res.status(401).json({ status: 'error', message: 'Session expirée, veuillez vous reconnecter.' });
@@ -170,7 +161,8 @@ exports.refresh = async (req, res) => {
 
 // 🟢 Profil de l'utilisateur connecté (utilisé par ProfileScreen)
 exports.me = async (req, res) => {
-  res.status(200).json({ status: 'success', user: publicUser(req.user) });
+  const user = await User.findById(req.user.id).populate('faculte', 'nom').populate('option', 'nom');
+  res.status(200).json({ status: 'success', user: publicUser(user) });
 };
 
 // 🟢 Modifier ses propres informations (nom, niveau, filière). L'email et le rôle
@@ -189,7 +181,7 @@ exports.updateProfile = async (req, res) => {
     if (niveau !== undefined) updates.niveau = String(niveau).trim();
     if (filiere !== undefined) updates.filiere = String(filiere).trim();
 
-    const user = await User.findByIdAndUpdate(req.user.id, updates, { new: true, runValidators: true });
+    const user = await User.findByIdAndUpdate(req.user.id, updates, { new: true, runValidators: true }).populate('faculte', 'nom').populate('option', 'nom');
     res.status(200).json({ status: 'success', user: publicUser(user) });
   } catch (error) {
     res.status(400).json({ status: 'error', message: error.message });
@@ -246,7 +238,7 @@ exports.updateAvatar = async (req, res) => {
       transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'face' }],
     });
 
-    const user = await User.findByIdAndUpdate(req.user.id, { avatarUrl: uploaded.secure_url }, { new: true });
+    const user = await User.findByIdAndUpdate(req.user.id, { avatarUrl: uploaded.secure_url }, { new: true }).populate('faculte', 'nom').populate('option', 'nom');
     res.status(200).json({ status: 'success', user: publicUser(user) });
   } catch (error) {
     res.status(400).json({ status: 'error', message: error.message });

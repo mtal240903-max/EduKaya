@@ -4,8 +4,13 @@ const Question = require('../models/Question');
 const AuditLog = require('../models/AuditLog');
 const Matiere = require('../models/Matiere');
 const Chapitre = require('../models/Chapitre');
+const Ecu = require('../models/Ecu');
 const { fromMatiere, fromChapitre } = require('../utils/breadcrumb');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { _validateParcours: validateParcours } = require('./profileController');
+const { canMatiere, matiereFilterFor, normalizeZones, describeZones, ZONE_FORBIDDEN_MESSAGE } = require('../utils/adminZones');
+
+const forbiddenZone = (res) => res.status(403).json({ status: 'error', message: ZONE_FORBIDDEN_MESSAGE });
 
 // 🟢 Consigne une action sensible dans le journal d'audit. N'échoue jamais
 // bruyamment : une erreur de log ne doit pas faire échouer l'action elle-même.
@@ -65,7 +70,7 @@ exports.getUsers = async (req, res) => {
       ];
     }
 
-    const users = await User.find(filter).select('-password -refreshToken').sort({ createdAt: -1 });
+    const users = await User.find(filter).select('-password -refreshToken').populate('faculte', 'nom').populate('option', 'nom').sort({ createdAt: -1 });
     res.status(200).json({ status: 'success', count: users.length, users });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
@@ -100,7 +105,7 @@ exports.updateUserRole = async (req, res) => {
     const ancienRole = targetUser.role;
     targetUser.role = role;
     // Un compte qui redevient 'student' ou qui devient 'super-admin' n'a plus besoin de scopes détaillés
-    if (role !== 'admin') targetUser.adminScopes = [];
+    if (role !== 'admin') { targetUser.adminScopes = []; targetUser.adminZones = []; }
     await targetUser.save();
 
     await logAction(req, 'modification_role', 'User', targetUser._id, { avant: ancienRole, apres: role });
@@ -135,6 +140,27 @@ exports.toggleBanUser = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
+  }
+};
+
+// PATCH /api/admin/users/:id/academic  (scope 'utilisateurs') — corrige le parcours d'un étudiant
+// Body: { faculte, option, semestre }. Sans limite de fréquence (c'est le chemin « erreur de choix »).
+exports.updateUserAcademic = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ status: 'error', message: 'Utilisateur introuvable.' });
+    if (user.role !== 'student') {
+      return res.status(400).json({ status: 'error', message: 'Seuls les comptes étudiants ont un parcours.' });
+    }
+    const parcours = await validateParcours(req.body);
+    const avant = { faculte: user.faculte, option: user.option, semestreActuel: user.semestreActuel };
+    Object.assign(user, parcours, { semestreChangeLe: null });
+    await user.save();
+
+    await logAction(req, 'modification_parcours', 'User', user._id, { avant, apres: parcours });
+    res.status(200).json({ status: 'success', message: 'Parcours mis à jour.', ...parcours });
+  } catch (error) {
+    res.status(400).json({ status: 'error', message: error.message });
   }
 };
 
@@ -175,7 +201,13 @@ exports.getAdministrators = async (req, res) => {
     const administrators = await User.find({ role: { $in: ['admin', 'super-admin'] } })
       .select('-password -refreshToken')
       .sort({ role: 1, createdAt: -1 });
-    res.status(200).json({ status: 'success', count: administrators.length, administrators });
+    const withZones = [];
+    for (const a of administrators) {
+      const obj = a.toObject();
+      obj.adminZones = await describeZones(obj.adminZones);
+      withZones.push(obj);
+    }
+    res.status(200).json({ status: 'success', count: withZones.length, administrators: withZones });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }
@@ -185,7 +217,7 @@ exports.getAdministrators = async (req, res) => {
 // Body: { email, scopes: ['bibliotheque', ...] }
 exports.createAdministrator = async (req, res) => {
   try {
-    const { email, scopes } = req.body;
+    const { email, scopes, zones } = req.body;
     if (!email) {
       return res.status(400).json({ status: 'error', message: "L'email de l'utilisateur à promouvoir est requis." });
     }
@@ -201,19 +233,24 @@ exports.createAdministrator = async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Ce compte est déjà Super Admin.' });
     }
 
+    const cleanZones = zones === undefined ? [] : await normalizeZones(zones);
+
     user.role = 'admin';
     user.adminScopes = cleanScopes;
+    user.adminZones = cleanZones;
     await user.save();
 
-    await logAction(req, 'creation_admin', 'User', user._id, { email: user.email, scopes: cleanScopes });
+    await logAction(req, 'creation_admin', 'User', user._id, { email: user.email, scopes: cleanScopes, zones: cleanZones });
 
     const safeUser = user.toObject();
     delete safeUser.password;
     delete safeUser.refreshToken;
 
+    safeUser.adminZones = await describeZones(safeUser.adminZones);
+
     res.status(201).json({ status: 'success', message: 'Administrateur créé.', administrator: safeUser });
   } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
+    res.status(400).json({ status: 'error', message: error.message });
   }
 };
 
@@ -245,6 +282,33 @@ exports.updateAdminScopes = async (req, res) => {
     res.status(200).json({ status: 'success', message: 'Périmètres mis à jour.', adminScopes: user.adminScopes });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
+  }
+};
+
+// PATCH /api/admin/administrators/:id/zones — Body: { zones: [{ level, ref }] }
+// Remplace TOUTES les zones de travail de cet admin (liste vide = plus aucune zone).
+exports.updateAdminZones = async (req, res) => {
+  try {
+    if (req.params.id === req.user.id.toString()) {
+      return res.status(400).json({ status: 'error', message: 'Vous ne pouvez pas modifier vos propres zones.' });
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ status: 'error', message: 'Utilisateur introuvable.' });
+    if (user.role !== 'admin') {
+      return res.status(400).json({ status: 'error', message: "Seul un compte 'admin' a des zones de travail à gérer." });
+    }
+
+    const zones = await normalizeZones(req.body.zones);
+    const avant = user.adminZones;
+    user.adminZones = zones;
+    await user.save();
+
+    await logAction(req, 'modification_zones', 'User', user._id, { avant, apres: zones });
+
+    res.status(200).json({ status: 'success', message: 'Zones de travail mises à jour.', adminZones: await describeZones(user.adminZones) });
+  } catch (error) {
+    res.status(400).json({ status: 'error', message: error.message });
   }
 };
 
@@ -280,7 +344,8 @@ exports.getAllDocumentsForModeration = async (req, res) => {
     const { statut, matiere, search } = req.query;
     let filter = {};
     if (statut) filter.statut = statut;
-    if (matiere) filter.matiere = matiere;
+    const matiereScope = await matiereFilterFor(req, matiere);
+    if (matiereScope !== undefined) filter.matiere = matiereScope;
     if (search) {
       filter.$or = [
         { titre: { $regex: escapeRegex(search), $options: 'i' } },
@@ -291,6 +356,7 @@ exports.getAllDocumentsForModeration = async (req, res) => {
     const documents = await Document.find(filter)
       .populate({ path: 'matiere', populate: { path: 'semestre', populate: { path: 'niveau', populate: { path: 'option', populate: { path: 'faculte' } } } } })
       .populate({ path: 'chapitre' })
+      .populate({ path: 'ecu' })
       .sort({ createdAt: -1 });
     res.status(200).json({
       status: 'success',
@@ -298,6 +364,7 @@ exports.getAllDocumentsForModeration = async (req, res) => {
       documents: documents.map((d) => ({
         ...d.toObject(),
         matiereBreadcrumb: fromMatiere(d.matiere),
+        ecuNom: d.ecu?.nom,
         chapitreBreadcrumb: d.chapitre ? fromChapitre({ ...d.chapitre.toObject(), matiere: d.matiere }) : undefined,
       })),
     });
@@ -314,8 +381,11 @@ exports.updateDocumentStatus = async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Statut invalide.' });
     }
 
+    const existing = await Document.findById(req.params.id);
+    if (!existing) return res.status(404).json({ status: 'error', message: 'Document introuvable.' });
+    if (!(await canMatiere(req, existing.matiere))) return forbiddenZone(res);
+
     const document = await Document.findByIdAndUpdate(req.params.id, { statut }, { new: true });
-    if (!document) return res.status(404).json({ status: 'error', message: 'Document introuvable.' });
 
     res.status(200).json({ status: 'success', message: `Document ${statut === 'actif' ? 'republié' : 'archivé'}.`, document });
   } catch (error) {
@@ -326,8 +396,11 @@ exports.updateDocumentStatus = async (req, res) => {
 // DELETE /api/admin/documents/:id
 exports.deleteDocument = async (req, res) => {
   try {
-    const document = await Document.findByIdAndDelete(req.params.id);
-    if (!document) return res.status(404).json({ status: 'error', message: 'Document introuvable.' });
+    const existing = await Document.findById(req.params.id);
+    if (!existing) return res.status(404).json({ status: 'error', message: 'Document introuvable.' });
+    if (!(await canMatiere(req, existing.matiere))) return forbiddenZone(res);
+
+    await existing.deleteOne();
 
     res.status(200).json({ status: 'success', message: 'Document supprimé définitivement.' });
   } catch (error) {
@@ -339,9 +412,14 @@ exports.deleteDocument = async (req, res) => {
    GESTION DES QUESTIONS DE RÉVISION (Admin + Super-Admin)
 ======================================================= */
 
-async function validateQuestionHierarchy({ matiere, chapitre }) {
+async function validateQuestionHierarchy({ matiere, chapitre, ecu }) {
   const matiereDoc = await Matiere.findById(matiere);
-  if (!matiereDoc) throw new Error('Matière introuvable — sélectionne-la depuis la liste.');
+  if (!matiereDoc) throw new Error('UE introuvable — sélectionne-la depuis la liste.');
+  if (ecu) {
+    const ecuDoc = await Ecu.findById(ecu);
+    if (!ecuDoc) throw new Error('ECU introuvable.');
+    if (ecuDoc.matiere.toString() !== String(matiere)) throw new Error("Cet ECU n'appartient pas à l'UE sélectionnée.");
+  }
   if (chapitre) {
     const chapitreDoc = await Chapitre.findById(chapitre);
     if (!chapitreDoc) throw new Error('Chapitre introuvable.');
@@ -356,16 +434,18 @@ exports.getQuestions = async (req, res) => {
   try {
     const { matiere, search } = req.query;
     let filter = {};
-    if (matiere) filter.matiere = matiere;
+    const matiereScope = await matiereFilterFor(req, matiere);
+    if (matiereScope !== undefined) filter.matiere = matiereScope;
     if (search) filter.question = { $regex: escapeRegex(search), $options: 'i' };
 
     const questions = await Question.find(filter)
       .populate({ path: 'matiere', populate: { path: 'semestre', populate: { path: 'niveau', populate: { path: 'option', populate: { path: 'faculte' } } } } })
+      .populate({ path: 'ecu' })
       .sort({ createdAt: -1 });
     res.status(200).json({
       status: 'success',
       count: questions.length,
-      questions: questions.map((q) => ({ ...q.toObject(), matiereBreadcrumb: fromMatiere(q.matiere) }))
+      questions: questions.map((q) => ({ ...q.toObject(), matiereBreadcrumb: fromMatiere(q.matiere), ecuNom: q.ecu?.nom }))
     });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
@@ -375,7 +455,9 @@ exports.getQuestions = async (req, res) => {
 // POST /api/admin/questions
 exports.createQuestion = async (req, res) => {
   try {
-    const { document, matiere, chapitre, question, options, reponseCorrecte, explication, difficulte } = req.body;
+    const { document, matiere, question, options, reponseCorrecte, explication, difficulte } = req.body;
+    const chapitre = req.body.chapitre || undefined;
+    const ecu = req.body.ecu || undefined;
 
     if (!matiere || !question || !Array.isArray(options) || options.length < 2 || reponseCorrecte === undefined) {
       return res.status(400).json({ status: 'error', message: 'matiere, question, au moins 2 options et reponseCorrecte sont requis.' });
@@ -383,10 +465,11 @@ exports.createQuestion = async (req, res) => {
     if (reponseCorrecte < 0 || reponseCorrecte >= options.length) {
       return res.status(400).json({ status: 'error', message: 'reponseCorrecte doit être un index valide dans options.' });
     }
-    await validateQuestionHierarchy({ matiere, chapitre });
+    await validateQuestionHierarchy({ matiere, chapitre, ecu });
+    if (!(await canMatiere(req, matiere))) return forbiddenZone(res);
 
     const newQuestion = await Question.create({
-      document, matiere, chapitre, question, options, reponseCorrecte, explication, difficulte,
+      document, matiere, chapitre, ecu, question, options, reponseCorrecte, explication, difficulte,
       publieePar: req.user.id
     });
 
@@ -399,18 +482,26 @@ exports.createQuestion = async (req, res) => {
 // PUT /api/admin/questions/:id
 exports.updateQuestion = async (req, res) => {
   try {
-    const allowedFields = ['document', 'matiere', 'chapitre', 'question', 'options', 'reponseCorrecte', 'explication', 'difficulte', 'actif'];
+    const allowedFields = ['document', 'matiere', 'chapitre', 'ecu', 'question', 'options', 'reponseCorrecte', 'explication', 'difficulte', 'actif'];
     const updates = {};
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
     });
 
-    if (updates.matiere || updates.chapitre) {
-      const existing = await Question.findById(req.params.id);
-      if (!existing) return res.status(404).json({ status: 'error', message: 'Question introuvable.' });
+    const existing = await Question.findById(req.params.id);
+    if (!existing) return res.status(404).json({ status: 'error', message: 'Question introuvable.' });
+    // Il faut avoir la main sur la matière actuelle ET sur la nouvelle (si elle change).
+    if (!(await canMatiere(req, existing.matiere))) return forbiddenZone(res);
+    if (updates.matiere && !(await canMatiere(req, updates.matiere))) return forbiddenZone(res);
+
+    if ('ecu' in updates && !updates.ecu) updates.ecu = null;
+    // Si l'UE change sans nouvel ECU, l'ancien ECU (de l'ancienne UE) est retiré.
+    if (updates.matiere && updates.matiere !== existing.matiere.toString() && !('ecu' in updates)) updates.ecu = null;
+    if (updates.matiere || updates.chapitre || 'ecu' in updates) {
       await validateQuestionHierarchy({
         matiere: updates.matiere || existing.matiere.toString(),
-        chapitre: updates.chapitre !== undefined ? updates.chapitre : existing.chapitre?.toString()
+        chapitre: updates.chapitre !== undefined ? updates.chapitre : existing.chapitre?.toString(),
+        ecu: 'ecu' in updates ? updates.ecu : existing.ecu?.toString()
       });
     }
 
@@ -426,8 +517,11 @@ exports.updateQuestion = async (req, res) => {
 // DELETE /api/admin/questions/:id
 exports.deleteQuestion = async (req, res) => {
   try {
-    const question = await Question.findByIdAndDelete(req.params.id);
-    if (!question) return res.status(404).json({ status: 'error', message: 'Question introuvable.' });
+    const existing = await Question.findById(req.params.id);
+    if (!existing) return res.status(404).json({ status: 'error', message: 'Question introuvable.' });
+    if (!(await canMatiere(req, existing.matiere))) return forbiddenZone(res);
+
+    await existing.deleteOne();
     res.status(200).json({ status: 'success', message: 'Question supprimée.' });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });

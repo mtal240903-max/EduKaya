@@ -20,19 +20,23 @@ import HelpSupportScreen from './src/screens/HelpSupportScreen';
 import AdminDashboardScreen from './src/screens/admin/AdminDashboardScreen';
 import AcademicStructureScreen from './src/screens/admin/AcademicStructureScreen';
 import SubscriptionScreen from './src/screens/SubscriptionScreen';
+import AcademicProfileScreen from './src/screens/AcademicProfileScreen';
+import BulletinScreen from './src/screens/BulletinScreen';
 import DocumentViewerScreen from './src/screens/DocumentViewerScreen';
 import FloatingNavigation from './src/components/FloatingNavigation/FloatingNavbar';
 
 const Stack = createNativeStackNavigator();
 
 function AppShell() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const { theme, isReady: themeReady } = useTheme();
   const [currentRoute, setCurrentRoute] = useState('Home');
   const navigationRef = useNavigationContainerRef();
 
   // La bulle de navigation flottante ne doit apparaître que dans l'app connectée
-  const showNavbar = isAuthenticated && !['Login', 'Register'].includes(currentRoute);
+  // 🟢 Compte étudiant récent sans parcours : seul l'écran de choix du parcours est accessible.
+  const needsProfile = isAuthenticated && user?.role === 'student' && user?.profil === 'required';
+  const showNavbar = isAuthenticated && !needsProfile && !['Login', 'Register', 'AcademicProfile'].includes(currentRoute);
 
   if (isLoading || !themeReady) {
     return (
@@ -61,9 +65,13 @@ function AppShell() {
           initialRouteName={isAuthenticated ? 'Home' : 'Login'}
           screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}
         >
-          {isAuthenticated ? (
+          {needsProfile ? (
+            <Stack.Screen name="AcademicProfile" component={AcademicProfileScreen} />
+          ) : isAuthenticated ? (
             <>
               <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="AcademicProfile" component={AcademicProfileScreen} />
+              <Stack.Screen name="Bulletin" component={BulletinScreen} />
               <Stack.Screen name="Library" component={LibraryScreen} />
               <Stack.Screen name="Revision" component={RevisionScreen} />
               <Stack.Screen name="Downloads" component={DownloadsScreen} />

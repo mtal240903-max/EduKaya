@@ -20,4 +20,10 @@ function fromChapitre(chapitre) {
   return [fromMatiere(chapitre.matiere), chapitre.nom].filter(Boolean).join(' > ');
 }
 
-module.exports = { fromSemestre, fromMatiere, fromChapitre };
+// Idem à partir d'un ECU peuplé (.matiere.semestre.niveau.option.faculte)
+function fromEcu(ecu) {
+  if (!ecu) return '';
+  return [fromMatiere(ecu.matiere), ecu.nom].filter(Boolean).join(' > ');
+}
+
+module.exports = { fromSemestre, fromMatiere, fromChapitre, fromEcu };

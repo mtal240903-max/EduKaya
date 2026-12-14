@@ -13,6 +13,8 @@ export const adminService = {
   getUsers: (params = {}) => unwrap(api.get('/admin/users', { params })),
   updateUserRole: (id, role) => unwrap(api.patch(`/admin/users/${id}/role`, { role })),
   toggleBanUser: (id) => unwrap(api.patch(`/admin/users/${id}/ban`)),
+  // Corriger le parcours d'un étudiant : { faculte, option, semestre }
+  updateUserAcademic: (id, payload) => unwrap(api.patch(`/admin/users/${id}/academic`, payload)),
   deleteUser: (id) => unwrap(api.delete(`/admin/users/${id}`)),
 
   // ---- Modération des documents ----
@@ -30,6 +32,8 @@ export const adminService = {
   getAdministrators: () => unwrap(api.get('/admin/administrators')),
   createAdministrator: (payload) => unwrap(api.post('/admin/administrators', payload)),
   updateAdminScopes: (id, scopes) => unwrap(api.patch(`/admin/administrators/${id}/scopes`, { scopes })),
+  // Zones de travail : zones = [{ level, ref }] (level: facultes|options|niveaux|semestres|matieres)
+  updateAdminZones: (id, zones) => unwrap(api.patch(`/admin/administrators/${id}/zones`, { zones: zones.map(({ level, ref }) => ({ level, ref })) })),
 
   // ---- Journal d'audit (Super-Admin uniquement) ----
   getAuditLog: (params = {}) => unwrap(api.get('/admin/audit-log', { params })),

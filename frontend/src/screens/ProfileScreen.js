@@ -22,7 +22,8 @@ import {
   GraduationCap,
   Building2,
   MapPin,
-  ShieldCheck
+  ShieldCheck,
+  FileText
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -74,8 +75,8 @@ export default function ProfileScreen({ navigation }) {
   // sur des valeurs neutres tant que le profil n'est pas encore chargé.
   const userData = {
     nom: user?.nom || '—',
-    filiere: user?.filiere || 'Filière non renseignée',
-    niveau: user?.niveau || 'Étudiant',
+    filiere: user?.optionNom ? `${user.faculteNom ? user.faculteNom + ' · ' : ''}${user.optionNom}` : (user?.filiere || 'Filière non renseignée'),
+    niveau: user?.semestreActuel ? `Semestre ${user.semestreActuel}` : (user?.niveau || 'Étudiant'),
     etablissement: 'Université de Parakou',
     pays: 'Bénin',
     avatarUrl: user?.avatarUrl || null,
@@ -284,11 +285,43 @@ export default function ProfileScreen({ navigation }) {
                 <User color={theme.accentAlt} size={18} />
                 <View style={{ marginLeft: 12 }}>
                   <Text style={styles.menuItemTitle}>Mes informations</Text>
-                  <Text style={styles.menuItemSub}>Nom, niveau, filière, établissement</Text>
+                  <Text style={styles.menuItemSub}>Ton nom</Text>
                 </View>
               </View>
               <ChevronRight color={theme.textMuted} size={18} />
             </TouchableOpacity>
+
+            {user?.role === 'student' && (
+              <>
+            <View style={styles.menuDivider} />
+
+            <TouchableOpacity style={styles.menuItemRow} onPress={() => navigation.navigate('AcademicProfile')} activeOpacity={0.8}>
+              <View style={styles.menuItemLeft}>
+                <GraduationCap color={theme.accentAlt} size={18} />
+                <View style={{ marginLeft: 12 }}>
+                  <Text style={styles.menuItemTitle}>Mon parcours</Text>
+                  <Text style={styles.menuItemSub}>
+                    {user?.profil === 'complete' ? `Semestre ${user.semestreActuel} · ${user.optionNom || ''}` : 'Faculté, option, semestre'}
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight color={theme.textMuted} size={18} />
+            </TouchableOpacity>
+
+            <View style={styles.menuDivider} />
+
+            <TouchableOpacity style={styles.menuItemRow} onPress={() => navigation.navigate('Bulletin')} activeOpacity={0.8}>
+              <View style={styles.menuItemLeft}>
+                <FileText color={theme.accentAlt} size={18} />
+                <View style={{ marginLeft: 12 }}>
+                  <Text style={styles.menuItemTitle}>Mon bulletin</Text>
+                  <Text style={styles.menuItemSub}>Notes, moyennes, crédits et PDF</Text>
+                </View>
+              </View>
+              <ChevronRight color={theme.textMuted} size={18} />
+            </TouchableOpacity>
+              </>
+            )}
 
             <View style={styles.menuDivider} />
 

@@ -6,7 +6,7 @@ import notificationPrefs from '../services/notificationPrefs';
 
 const ROWS = [
   { key: 'revisionReminders', title: 'Rappels de révision', sub: 'Te prévenir quand des cartes sont dues' },
-  { key: 'newDocuments', title: 'Nouveaux documents', sub: 'Te prévenir quand un document est publié dans tes matières' },
+  { key: 'newDocuments', title: 'Nouveaux documents', sub: 'Te prévenir quand un document est publié dans tes UE' },
   { key: 'subscriptionAlerts', title: 'Abonnement', sub: "T'alerter avant l'expiration de ton abonnement" },
 ];
 

@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ALL_SCOPES, SCOPE_LABELS } from './constants';
 import styles from './styles';
+import ZonePicker from './ZonePicker';
 
 export default function AdminForm({ onSubmit }) {
   const [email, setEmail] = useState('');
   const [scopes, setScopes] = useState([]);
+  const [zones, setZones] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   const toggleScope = (scope) => {
@@ -18,7 +20,7 @@ export default function AdminForm({ onSubmit }) {
       return;
     }
     setSubmitting(true);
-    await onSubmit({ email: email.trim(), scopes });
+    await onSubmit({ email: email.trim(), scopes, zones: zones.map(({ level, ref }) => ({ level, ref })) });
     setSubmitting(false);
   };
 
@@ -53,6 +55,8 @@ export default function AdminForm({ onSubmit }) {
           );
         })}
       </View>
+
+      <ZonePicker zones={zones} onChange={setZones} />
 
       <TouchableOpacity style={styles.submitFormBtn} onPress={handleSubmit} disabled={submitting}>
         {submitting ? <ActivityIndicator color="#070b14" /> : <Text style={styles.submitFormBtnText}>Promouvoir en administrateur</Text>}

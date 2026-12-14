@@ -6,6 +6,7 @@ const {
   getUsers,
   updateUserRole,
   toggleBanUser,
+  updateUserAcademic,
   deleteUser,
   getAllDocumentsForModeration,
   updateDocumentStatus,
@@ -17,6 +18,7 @@ const {
   getAdministrators,
   createAdministrator,
   updateAdminScopes,
+  updateAdminZones,
   getAuditLog
 } = require('../controllers/adminController');
 
@@ -31,6 +33,7 @@ router.get('/dashboard', adminOnly, getDashboardStats);
 router.get('/users', adminOnly, getUsers);
 router.patch('/users/:id/role', superAdminOnly, updateUserRole);              // Réservé Super-Admin
 router.patch('/users/:id/ban', requireScope('utilisateurs'), toggleBanUser);  // Scope Admin Utilisateurs
+router.patch('/users/:id/academic', requireScope('utilisateurs'), updateUserAcademic); // Corriger le parcours d'un étudiant
 router.delete('/users/:id', superAdminOnly, deleteUser);                      // Réservé Super-Admin
 
 /* ============ MODÉRATION DES DOCUMENTS ============ */
@@ -48,6 +51,7 @@ router.delete('/questions/:id', requireScope('revision'), deleteQuestion);
 router.get('/administrators', superAdminOnly, getAdministrators);
 router.post('/administrators', superAdminOnly, createAdministrator);
 router.patch('/administrators/:id/scopes', superAdminOnly, updateAdminScopes);
+router.patch('/administrators/:id/zones', superAdminOnly, updateAdminZones);   // Zones de travail (structure académique)
 
 /* ============ JOURNAL D'AUDIT (Super-Admin uniquement) ============ */
 router.get('/audit-log', superAdminOnly, getAuditLog);

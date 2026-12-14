@@ -9,6 +9,7 @@ const documentSchema = new mongoose.Schema({
   // Le semestre/niveau/option/faculté se déduisent en remontant matiere.semestre.
   matiere: { type: mongoose.Schema.Types.ObjectId, ref: 'Matiere', required: true },
   chapitre: { type: mongoose.Schema.Types.ObjectId, ref: 'Chapitre' }, // optionnel
+  ecu: { type: mongoose.Schema.Types.ObjectId, ref: 'Ecu' }, // optionnel : rangement dans un ECU de l'UE
 
   // 'categorie' reste du texte libre : ce n'est pas un niveau académique mais un
   // type de ressource (Cours, TD, Exercice, Examen...).

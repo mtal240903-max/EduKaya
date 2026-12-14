@@ -11,8 +11,6 @@ export default function EditProfileScreen({ navigation }) {
   const { user, updateLocalUser } = useAuth();
 
   const [nom, setNom] = useState(user?.nom || '');
-  const [niveau, setNiveau] = useState(user?.niveau || '');
-  const [filiere, setFiliere] = useState(user?.filiere || '');
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -24,8 +22,6 @@ export default function EditProfileScreen({ navigation }) {
     try {
       const updated = await authService.updateProfile({
         nom: nom.trim(),
-        niveau: niveau.trim(),
-        filiere: filiere.trim(),
       });
       updateLocalUser(updated);
       Alert.alert('Profil mis à jour', 'Tes informations ont été enregistrées.', [
@@ -40,7 +36,7 @@ export default function EditProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader variant="back" title="Mes informations" subtitle="Nom, niveau, filière" navigation={navigation} />
+      <AppHeader variant="back" title="Mes informations" subtitle="Ton nom" navigation={navigation} />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.label}>Nom complet</Text>
         <TextInput
@@ -51,24 +47,9 @@ export default function EditProfileScreen({ navigation }) {
           placeholderTextColor={theme.textMuted}
         />
 
-        <Text style={styles.label}>Niveau</Text>
-        <TextInput
-          style={styles.input}
-          value={niveau}
-          onChangeText={setNiveau}
-          placeholder="Ex: Licence 2"
-          placeholderTextColor={theme.textMuted}
-        />
-
-        <Text style={styles.label}>Filière</Text>
-        <TextInput
-          style={styles.input}
-          value={filiere}
-          onChangeText={setFiliere}
-          placeholder="Ex: Sciences et Techniques de Production Animale"
-          placeholderTextColor={theme.textMuted}
-        />
-
+        <Text style={styles.hint}>
+          Ta faculté, ton option et ton semestre se gèrent dans « Mon parcours ».
+        </Text>
         <Text style={styles.hint}>
           L'email n'est pas modifiable ici. Pour toute demande de changement d'email, utilise Aide et support.
         </Text>

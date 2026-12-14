@@ -2,6 +2,8 @@ const Abonnement = require('../models/Abonnement');
 const Matiere = require('../models/Matiere');
 const Semestre = require('../models/Semestre');
 const Plan = require('../models/Plan');
+const User = require('../models/User');
+const { getAcademicSemestreIds } = require('./academicAccess');
 
 // 🟢 Un semestre n'est payant QUE si un admin lui a assigné au moins un plan
 // d'abonnement. Tant qu'aucun plan n'existe pour lui, il reste accessible à
@@ -36,7 +38,14 @@ async function getAccessibleSemestreIds(userId) {
   ]);
 
   const abonnesIds = abonnements.map((id) => id.toString());
-  return Array.from(new Set([...freeSemestreIds, ...abonnesIds]));
+  const paid = Array.from(new Set([...freeSemestreIds, ...abonnesIds]));
+
+  // 🟢 Règle de parcours : faculté / option / semestre actuel (voir academicAccess.js).
+  // S'applique PAR-DESSUS l'abonnement : voir un semestre ne suffit pas, et un
+  // abonnement ne donne pas accès à une autre faculté.
+  const user = await User.findById(userId).select('role faculte option semestreActuel createdAt');
+  const academic = user ? await getAcademicSemestreIds(user) : new Set();
+  return academic === null ? paid : paid.filter((id) => academic.has(id));
 }
 
 // Pratique pour filtrer une liste de Document/Question par leur `matiere` (ref) :

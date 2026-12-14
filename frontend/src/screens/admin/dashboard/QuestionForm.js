@@ -6,6 +6,7 @@ import styles from './styles';
 export default function QuestionForm({ onSubmit }) {
   const [matiereId, setMatiereId] = useState(null);
   const [chapitreId, setChapitreId] = useState(null);
+  const [ecuId, setEcuId] = useState(null);
   const [questionText, setQuestionText] = useState('');
   const [options, setOptions] = useState(['', '', '', '']);
   const [correctIndex, setCorrectIndex] = useState(0);
@@ -20,13 +21,14 @@ export default function QuestionForm({ onSubmit }) {
   const handleSubmit = async () => {
     const filledOptions = options.filter((o) => o.trim() !== '');
     if (!matiereId || !questionText.trim() || filledOptions.length < 2) {
-      Alert.alert('Formulaire incomplet', 'Matière, question et au moins 2 options sont requis.');
+      Alert.alert('Formulaire incomplet', 'UE, question et au moins 2 options sont requis.');
       return;
     }
     setSubmitting(true);
     await onSubmit({
       matiere: matiereId,
       chapitre: chapitreId || undefined,
+      ecu: ecuId || undefined,
       question: questionText.trim(),
       options: filledOptions,
       reponseCorrecte: Math.min(correctIndex, filledOptions.length - 1),
@@ -40,10 +42,18 @@ export default function QuestionForm({ onSubmit }) {
     <View style={styles.formCard}>
       <HierarchyPicker
         level="matieres"
-        label="Matière *"
-        placeholder="Sélectionner la matière..."
+        label="UE *"
+        placeholder="Sélectionner l'UE..."
         value={matiereId}
-        onChange={(id) => { setMatiereId(id); setChapitreId(null); }}
+        onChange={(id) => { setMatiereId(id); setChapitreId(null); setEcuId(null); }}
+      />
+      <HierarchyPicker
+        level="ecus"
+        label="ECU (optionnel)"
+        placeholder="Sélectionner un ECU..."
+        value={ecuId}
+        onChange={setEcuId}
+        filterParentId={matiereId}
       />
       <HierarchyPicker
         level="chapitres"

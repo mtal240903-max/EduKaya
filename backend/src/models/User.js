@@ -20,6 +20,26 @@ const userSchema = new mongoose.Schema({
     default: []
   },
 
+  // 🟢 Parcours académique de l'étudiant : choisi une fois, puis modifiable seulement
+  // via « passer au semestre suivant » (limité) ou par un admin. Il détermine ce qu'il peut ouvrir.
+  faculte: { type: mongoose.Schema.Types.ObjectId, ref: 'Faculte', default: null },
+  option: { type: mongoose.Schema.Types.ObjectId, ref: 'Option', default: null },
+  semestreActuel: { type: Number, min: 1, max: 12, default: null },
+  semestreChangeLe: { type: Date, default: null }, // dernier choix / passage au semestre suivant
+
+  // 🟢 Zones de travail d'un administrateur : nœuds de la structure académique
+  // (faculté, option, niveau, semestre ou matière) où il a le droit d'agir.
+  // Un nœud couvre tout ce qui est en dessous. Vide = aucune zone = aucune action
+  // sur les contenus. Ignoré pour le Super Admin. Voir utils/adminZones.js.
+  adminZones: {
+    type: [{
+      _id: false,
+      level: { type: String, enum: ['facultes', 'options', 'niveaux', 'semestres', 'matieres'], required: true },
+      ref: { type: mongoose.Schema.Types.ObjectId, required: true }
+    }],
+    default: []
+  },
+
   // 🟢 Modération : permet de suspendre un compte sans le supprimer
   banni: { type: Boolean, default: false },
 
