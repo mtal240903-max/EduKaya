@@ -5,7 +5,7 @@ const Niveau = require('../models/Niveau');
 const Semestre = require('../models/Semestre');
 const Matiere = require('../models/Matiere');
 const { getAccessibleMatiereIds, getAccessibleSemestreIds } = require('./accessControl');
-const { profileState, allowedOptionIds, canBrowseChildren } = require('./academicAccess');
+const { profileState, allowedOptionIds, canBrowseChildren, specialiteCondition } = require('./academicAccess');
 
 // 🟢 Navigation selon la structure académique du Super Admin, partagée par la
 // Bibliothèque (on compte des documents) et la Révision (on compte des questions) :
@@ -60,6 +60,8 @@ async function browseHierarchy(req, res, { model, match, countField }) {
 
     const filter = { actif: true };
     if (def.parentField) filter[def.parentField] = parentId;
+    // 🟢 Master : une UE propre à une autre spécialité n'apparaît pas dans la liste.
+    if (levelName === 'matieres') Object.assign(filter, specialiteCondition(req.user) || {});
     const items = await def.Model.find(filter).sort({ nom: 1 }).lean();
 
     const isStudent = req.user.role === 'student';
@@ -107,7 +109,7 @@ async function browseHierarchy(req, res, { model, match, countField }) {
       if (levelName === 'facultes') out.logoUrl = it.logoUrl || null;
       if (restricted && levelName === 'facultes') out.locked = String(it._id) !== ownFaculte;
       if (restricted && levelName === 'options') out.locked = !(ownOptions && ownOptions.has(String(it._id)));
-      if (levelName === 'options') out.troncCommun = !!it.troncCommun;
+      if (levelName === 'options') { out.troncCommun = !!it.troncCommun; out.master = !!it.master; }
       if (isStudent && levelName === 'semestres') out.locked = !accessibleSemestreSet.has(String(it._id));
       if (isStudent && levelName === 'matieres') out.locked = !accessibleSemestreSet.has(String(parentId));
       return out;

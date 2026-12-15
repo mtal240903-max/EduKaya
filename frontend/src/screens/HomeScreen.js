@@ -182,7 +182,7 @@ export default function HomeScreen({ navigation }) {
 
           <View style={styles.resumeRightContent}>
             <Image
-              source={require('../../assets/Logoo.jpeg')}
+              source={require('../../assets/Edukaya.png')}
               style={styles.resumeIllustration}
               resizeMode="contain"
             />

@@ -5,12 +5,15 @@ const Semestre = require('../models/Semestre');
 const Matiere = require('../models/Matiere');
 const Chapitre = require('../models/Chapitre');
 const Ecu = require('../models/Ecu');
+const Specialite = require('../models/Specialite');
+const User = require('../models/User');
 const { fromSemestre, fromMatiere, fromChapitre, fromEcu } = require('../utils/breadcrumb');
-const { ueCreditsMap, semestreCreditsMap } = require('../utils/ueCredits');
+const { ueCreditsMap, semestreCreditsMap, semestreSpecialiteCredits } = require('../utils/ueCredits');
 const { isCloudinaryConfigured } = require('../config/cloudinary');
 const { uploadBufferToCloudinary } = require('../utils/cloudinaryUpload');
 const { looksLikeImage } = require('../middleware/uploadMiddleware');
 const { zoneSetsFor } = require('../utils/adminZones');
+const { specialiteCondition } = require('../utils/academicAccess');
 
 // 🟢 Un seul contrôleur pour les 6 niveaux plutôt que 6 fichiers quasi identiques.
 // Chaque niveau connaît son modèle Mongoose, le nom du champ qui référence son
@@ -18,11 +21,13 @@ const { zoneSetsFor } = require('../utils/adminZones');
 // tant que des enfants existent encore dessous).
 const LEVELS = {
   facultes:  { Model: Faculte,  parentField: null,       parentLevel: null,       childLevel: 'options' },
-  options:   { Model: Option,   parentField: 'faculte',  parentLevel: 'facultes', childLevel: 'niveaux' },
+  options:   { Model: Option,   parentField: 'faculte',  parentLevel: 'facultes', childLevel: 'niveaux', otherChildren: ['specialites'] },
   niveaux:   { Model: Niveau,   parentField: 'option',   parentLevel: 'options',  childLevel: 'semestres' },
   semestres: { Model: Semestre, parentField: 'niveau',   parentLevel: 'niveaux',  childLevel: 'matieres' },
   // « matieres » = les UE de l'app. Une UE peut avoir des chapitres ET des ECU.
   matieres:  { Model: Matiere,  parentField: 'semestre', parentLevel: 'semestres', childLevel: 'chapitres', otherChildren: ['ecus'] },
+  // Spécialités d'une option de Master (les UE propres à une spécialité la listent dans `specialites`).
+  specialites: { Model: Specialite, parentField: 'option', parentLevel: 'options', childLevel: null },
   chapitres: { Model: Chapitre, parentField: 'matiere',  parentLevel: 'matieres', childLevel: null },
   ecus:      { Model: Ecu,      parentField: 'matiere',  parentLevel: 'matieres', childLevel: null },
 };
@@ -30,7 +35,7 @@ const LEVELS = {
 // 🟢 Champs numériques supplémentaires que le Super Admin peut régler, par niveau.
 const EXTRA_FIELDS = {
   facultes:  { seuilValidation: { min: 0, max: 20 } },
-  options:   { troncCommun: { boolean: true } },
+  options:   { troncCommun: { boolean: true }, master: { boolean: true } },
   semestres: { numero: { min: 1, max: 12, integer: true, nullable: true } },
   matieres:  { credits: { min: 0 } },
   ecus:      { credits: { min: 0 }, poidsTD: { min: 0, max: 100 }, poidsDevoir: { min: 0, max: 100 } },
@@ -59,6 +64,21 @@ function pickExtras(levelName, body) {
   return { values };
 }
 
+// 🟢 Liste de spécialités d'une UE : chaque spécialité doit appartenir à l'option de son semestre.
+// Renvoie { ids } (tableau d'ObjectId en texte, vide = UE commune) ou { error }.
+async function checkUeSpecialites(semestreId, raw) {
+  const list = Array.isArray(raw) ? raw : (raw === null || raw === '' ? [] : [raw]);
+  const ids = Array.from(new Set(list.map(String)));
+  if (!ids.length) return { ids: [] };
+  const semestre = await Semestre.findById(semestreId).populate('niveau', 'option').lean();
+  const optionId = semestre && semestre.niveau && semestre.niveau.option ? String(semestre.niveau.option) : null;
+  const found = await Specialite.find({ _id: { $in: ids } }).select('option').lean();
+  if (found.length !== ids.length || found.some((s) => String(s.option) !== optionId)) {
+    return { error: "Une spécialité choisie n'appartient pas à l'option de ce semestre." };
+  }
+  return { ids };
+}
+
 function resolveLevel(req, res) {
   const level = LEVELS[req.params.level];
   if (!level) {
@@ -81,6 +101,14 @@ exports.getLevel = async (req, res) => {
     }
     // 🟢 Un étudiant ne doit jamais voir une branche désactivée par le Super Admin.
     if (req.user.role === 'student') filter.actif = true;
+    // 🟢 Master : un étudiant ne voit pas les UE propres à une autre spécialité (ni leur contenu).
+    if (req.user.role === 'student' && req.params.level === 'matieres') Object.assign(filter, specialiteCondition(req.user) || {});
+    if (req.user.role === 'student' && ['ecus', 'chapitres'].includes(req.params.level) && req.query.parentId) {
+      const cond = specialiteCondition(req.user);
+      if (cond && !(await Matiere.exists({ _id: req.query.parentId, ...cond }))) {
+        return res.status(200).json({ status: 'success', count: 0, items: [] });
+      }
+    }
 
     const items = await level.Model.find(filter).sort({ nom: 1 });
 
@@ -91,7 +119,8 @@ exports.getLevel = async (req, res) => {
       out = items.map((i) => ({ ...i.toObject(), ...map.get(String(i._id)) }));
     } else if (req.params.level === 'semestres') {
       const map = await semestreCreditsMap(items.map((i) => i._id));
-      out = items.map((i) => ({ ...i.toObject(), creditsTotal: map.get(String(i._id)) || 0 }));
+      const detail = await semestreSpecialiteCredits(items.map((i) => i._id));
+      out = items.map((i) => ({ ...i.toObject(), creditsTotal: map.get(String(i._id)) || 0, ...(detail.get(String(i._id)) || {}) }));
     }
     res.status(200).json({ status: 'success', count: out.length, items: out });
   } catch (error) {
@@ -123,6 +152,12 @@ exports.createLevelItem = async (req, res) => {
       payload[level.parentField] = parentId;
     }
 
+    if (req.params.level === 'matieres' && req.body.specialites !== undefined) {
+      const chk = await checkUeSpecialites(parentId, req.body.specialites);
+      if (chk.error) return res.status(400).json({ status: 'error', message: chk.error });
+      payload.specialites = chk.ids;
+    }
+
     const item = await level.Model.create(payload);
     res.status(201).json({ status: 'success', message: 'Créé.', item });
   } catch (error) {
@@ -146,7 +181,8 @@ exports.updateLevelItem = async (req, res) => {
     }
     const extras = pickExtras(req.params.level, req.body);
     if (extras.error) return res.status(400).json({ status: 'error', message: extras.error });
-    if (nom === undefined && Object.keys(extras.values).length === 0) {
+    const hasSpec = req.params.level === 'matieres' && req.body.specialites !== undefined;
+    if (nom === undefined && Object.keys(extras.values).length === 0 && !hasSpec) {
       return res.status(400).json({ status: 'error', message: 'Rien à modifier.' });
     }
 
@@ -156,6 +192,11 @@ exports.updateLevelItem = async (req, res) => {
     if (!item) return res.status(404).json({ status: 'error', message: 'Élément introuvable.' });
     if (nom !== undefined) item.nom = nom.trim();
     Object.assign(item, extras.values);
+    if (hasSpec) {
+      const chk = await checkUeSpecialites(item.semestre, req.body.specialites);
+      if (chk.error) return res.status(400).json({ status: 'error', message: chk.error });
+      item.specialites = chk.ids;
+    }
     await item.save();
 
     res.status(200).json({ status: 'success', message: 'Mis à jour.', item });
@@ -274,6 +315,13 @@ exports.deleteLevelItem = async (req, res) => {
           status: 'error',
           message: `Impossible de supprimer : ${childCount} élément(s) existent encore en dessous. Désactive plutôt.`
         });
+      }
+    }
+
+    if (req.params.level === 'specialites') {
+      const used = (await Matiere.countDocuments({ specialites: req.params.id })) + (await User.countDocuments({ specialite: req.params.id }));
+      if (used > 0) {
+        return res.status(400).json({ status: 'error', message: `Impossible de supprimer : cette spécialité est utilisée (${used}). Désactive plutôt.` });
       }
     }
 

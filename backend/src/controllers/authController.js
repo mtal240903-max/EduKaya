@@ -90,7 +90,7 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email: (email || '').toLowerCase() }).populate('faculte', 'nom').populate('option', 'nom');
+    const user = await User.findOne({ email: (email || '').toLowerCase() }).populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom');
     if (!user) {
       return res.status(400).json({ status: 'error', message: 'Identifiants invalides.' });
     }
@@ -161,7 +161,7 @@ exports.refresh = async (req, res) => {
 
 // 🟢 Profil de l'utilisateur connecté (utilisé par ProfileScreen)
 exports.me = async (req, res) => {
-  const user = await User.findById(req.user.id).populate('faculte', 'nom').populate('option', 'nom');
+  const user = await User.findById(req.user.id).populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom');
   res.status(200).json({ status: 'success', user: publicUser(user) });
 };
 
@@ -181,7 +181,7 @@ exports.updateProfile = async (req, res) => {
     if (niveau !== undefined) updates.niveau = String(niveau).trim();
     if (filiere !== undefined) updates.filiere = String(filiere).trim();
 
-    const user = await User.findByIdAndUpdate(req.user.id, updates, { new: true, runValidators: true }).populate('faculte', 'nom').populate('option', 'nom');
+    const user = await User.findByIdAndUpdate(req.user.id, updates, { new: true, runValidators: true }).populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom');
     res.status(200).json({ status: 'success', user: publicUser(user) });
   } catch (error) {
     res.status(400).json({ status: 'error', message: error.message });
@@ -238,7 +238,7 @@ exports.updateAvatar = async (req, res) => {
       transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'face' }],
     });
 
-    const user = await User.findByIdAndUpdate(req.user.id, { avatarUrl: uploaded.secure_url }, { new: true }).populate('faculte', 'nom').populate('option', 'nom');
+    const user = await User.findByIdAndUpdate(req.user.id, { avatarUrl: uploaded.secure_url }, { new: true }).populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom');
     res.status(200).json({ status: 'success', user: publicUser(user) });
   } catch (error) {
     res.status(400).json({ status: 'error', message: error.message });

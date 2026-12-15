@@ -30,11 +30,20 @@ const UE_CHILDREN = {
   chapitres: { key: 'chapitres', label: 'Chapitre', labelPlural: 'Chapitres' },
 };
 
+// Sous une option de Master : les niveaux ET les spécialités (onglets).
+const OPTION_CHILDREN = {
+  niveaux: { key: 'niveaux', label: 'Niveau', labelPlural: 'Niveaux' },
+  specialites: { key: 'specialites', label: 'Spécialité', labelPlural: 'Spécialités' },
+};
+
 // Champs numériques réglables par niveau (voir hierarchyController côté serveur).
 const EXTRA_FIELDS = {
-  options: [{ key: 'troncCommun', label: 'Option « Tronc commun » (ouverte à toute la faculté)', type: 'bool' }],
+  options: [
+    { key: 'troncCommun', label: 'Option « Tronc commun » (ouverte à toute la faculté)', type: 'bool' },
+    { key: 'master', label: 'Option de Master (autre cycle : S1 à S4, sans le tronc commun)', type: 'bool' },
+  ],
   facultes: [{ key: 'seuilValidation', label: 'Seuil de validation d’une UE (/20)', placeholder: '10' }],
-  semestres: [{ key: 'numero', label: 'N° du semestre dans le cursus (1 à 6)', placeholder: '1' }],
+  semestres: [{ key: 'numero', label: 'N° du semestre dans le cursus (1 à 6 en Licence, 1 à 4 en Master)', placeholder: '1' }],
   matieres: [{ key: 'credits', label: 'Crédits (seulement si l’UE n’a aucun ECU)', placeholder: '0', onlyIf: (item) => !item.ecuCount }],
   ecus: [
     { key: 'credits', label: 'Crédits', placeholder: '1' },
@@ -44,15 +53,24 @@ const EXTRA_FIELDS = {
 };
 
 // Petite ligne de résumé affichée sous le nom de chaque élément.
-function summaryOf(levelKey, item) {
-  if (levelKey === 'options') return item.troncCommun ? { text: 'Tronc commun · ouvert à toute la faculté' } : null;
+function summaryOf(levelKey, item, specNames = {}) {
+  if (levelKey === 'options') return item.troncCommun ? { text: 'Tronc commun · ouvert à toute la faculté' } : item.master ? { text: 'Master · semestres S1 à S4' } : null;
   if (levelKey === 'facultes') return { text: `Seuil de validation : ${item.seuilValidation ?? 10}/20` };
   if (levelKey === 'semestres') {
     const total = item.creditsTotal || 0;
     const num = item.numero ? `S${item.numero} · ` : 'N° de semestre non défini · ';
+    // Master : chaque spécialité = UE communes + ses UE propres, et vise 30.
+    if (item.parSpecialite && item.parSpecialite.length) {
+      const parts = item.parSpecialite.map((x) => `${specNames[x._id] || 'Spécialité'} : ${x.credits}/30`);
+      return { text: `${num}communes ${item.creditsCommun || 0} cr. · ${parts.join(' · ')}`, warn: !item.numero || item.parSpecialite.some((x) => x.credits !== 30) };
+    }
     return { text: `${num}${total}/30 crédits`, warn: total !== 30 || !item.numero };
   }
-  if (levelKey === 'matieres') return { text: `${item.creditsTotal || 0} crédit(s) · ${item.ecuCount || 0} ECU` };
+  if (levelKey === 'matieres') {
+    const sp = item.specialites && item.specialites.length ? ` · ${item.specialites.map((id) => specNames[id] || 'Spécialité').join(', ')}` : (Object.keys(specNames).length ? ' · Commune' : '');
+    return { text: `${item.creditsTotal || 0} crédit(s) · ${item.ecuCount || 0} ECU${sp}` };
+  }
+  if (levelKey === 'specialites') return { text: 'Spécialité de Master' };
   if (levelKey === 'ecus') return { text: `${item.credits} crédit(s) · TD ${item.poidsTD}% / Devoir ${item.poidsDevoir}%` };
   return null;
 }
@@ -105,6 +123,22 @@ function ExtraInputs({ fields, values, onChange, item }) {
   );
 }
 
+// Choix des spécialités d'une UE de Master. Aucune cochée = UE commune à toute l'option.
+function SpecialitePicker({ specs, value, onChange }) {
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  return (
+    <View style={{ marginTop: 8, marginBottom: 4 }}>
+      <Text style={styles.extraLabel}>Spécialités concernées (aucune cochée = UE commune à toute l’option)</Text>
+      {specs.map((sp) => (
+        <TouchableOpacity key={sp._id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }} onPress={() => toggle(sp._id)}>
+          <Ionicons name={value.includes(sp._id) ? 'checkbox' : 'square-outline'} size={20} color="#00f2fe" />
+          <Text style={[styles.extraLabel, { marginLeft: 8, marginBottom: 0 }]}>{sp.nom}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 export default function AcademicStructureScreen({ navigation }) {
   const [path, setPath] = useState([]); // [{ level, id, nom }]
   const [items, setItems] = useState([]);
@@ -112,14 +146,23 @@ export default function AcademicStructureScreen({ navigation }) {
   const [newName, setNewName] = useState('');
   const [editingItem, setEditingItem] = useState(null); // { id, nom, extras: { clé: texte } }
   const [ueChild, setUeChild] = useState('ecus'); // sous une UE : 'ecus' | 'chapitres'
+  const [optChild, setOptChild] = useState('niveaux'); // sous une option de Master : 'niveaux' | 'specialites'
+  const [specs, setSpecs] = useState([]); // spécialités de l'option courante (Master)
+  const [newSpecs, setNewSpecs] = useState([]); // spécialités cochées pour une nouvelle UE
   const [newExtras, setNewExtras] = useState({}); // champs numériques du formulaire d'ajout
   const [showInactive, setShowInactive] = useState(true);
   const [uploadingLogoId, setUploadingLogoId] = useState(null);
 
   const currentLevelIndex = path.length;
   // Sous une UE (path.length === LEVELS.length) on choisit entre ECU et chapitres.
-  const currentLevel = currentLevelIndex < LEVELS.length ? LEVELS[currentLevelIndex] : UE_CHILDREN[ueChild];
-  const isLeaf = currentLevelIndex >= LEVELS.length;
+  const optionEntry = path.length >= 2 ? path[1] : null;
+  const isMasterOption = !!(optionEntry && optionEntry.master);
+  const inOption = path.length === 2 && isMasterOption; // onglets Niveaux / Spécialités
+  const currentLevel = currentLevelIndex < LEVELS.length
+    ? (inOption ? OPTION_CHILDREN[optChild] : LEVELS[currentLevelIndex])
+    : UE_CHILDREN[ueChild];
+  const isLeaf = currentLevelIndex >= LEVELS.length || currentLevel.key === 'specialites';
+  const specNames = Object.fromEntries(specs.map((x) => [x._id, x.nom]));
   const parentId = path.length > 0 ? path[path.length - 1].id : undefined;
 
   const loadItems = useCallback(async () => {
@@ -136,9 +179,17 @@ export default function AcademicStructureScreen({ navigation }) {
 
   useEffect(() => { loadItems(); }, [loadItems]);
 
+  // Spécialités de l'option courante (Master) : pour les UE et le résumé des crédits.
+  const optionId = isMasterOption ? optionEntry.id : null;
+  useEffect(() => {
+    if (!optionId) { setSpecs([]); return; }
+    hierarchyService.getLevel('specialites', optionId).then((r) => setSpecs((r.items || []).filter((x) => x.actif))).catch(() => setSpecs([]));
+  }, [optionId, items]);
+
   const handleDrillDown = (item) => {
     if (isLeaf) return; // ECU et chapitres : rien en dessous
-    setPath((prev) => [...prev, { level: currentLevel.key, id: item._id, nom: item.nom }]);
+    setOptChild('niveaux');
+    setPath((prev) => [...prev, { level: currentLevel.key, id: item._id, nom: item.nom, master: !!item.master }]);
   };
 
   const handleBreadcrumbTap = (index) => {
@@ -149,9 +200,12 @@ export default function AcademicStructureScreen({ navigation }) {
   const handleAdd = async () => {
     if (!newName.trim()) return;
     try {
-      await hierarchyService.createLevelItem(currentLevel.key, newName.trim(), parentId, toNumbers(newExtras, EXTRA_FIELDS[currentLevel.key]));
+      const extra = toNumbers(newExtras, EXTRA_FIELDS[currentLevel.key]);
+      if (currentLevel.key === 'matieres' && specs.length) extra.specialites = newSpecs;
+      await hierarchyService.createLevelItem(currentLevel.key, newName.trim(), parentId, extra);
       setNewName('');
       setNewExtras({});
+      setNewSpecs([]);
       loadItems();
     } catch (error) {
       Alert.alert('Erreur', error.message || 'Création impossible.');
@@ -161,7 +215,9 @@ export default function AcademicStructureScreen({ navigation }) {
   const handleSaveEdit = async () => {
     if (!editingItem?.nom.trim()) return;
     try {
-      await hierarchyService.updateLevelItem(currentLevel.key, editingItem.id, editingItem.nom.trim(), toNumbers(editingItem.extras, EXTRA_FIELDS[currentLevel.key], true));
+      const extra = toNumbers(editingItem.extras, EXTRA_FIELDS[currentLevel.key], true);
+      if (currentLevel.key === 'matieres' && specs.length) extra.specialites = editingItem.specs || [];
+      await hierarchyService.updateLevelItem(currentLevel.key, editingItem.id, editingItem.nom.trim(), extra);
       setEditingItem(null);
       loadItems();
     } catch (error) {
@@ -283,7 +339,21 @@ export default function AcademicStructureScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {isLeaf && (
+      {inOption && (
+        <View style={styles.tabsRow}>
+          {Object.values(OPTION_CHILDREN).map((t) => (
+            <TouchableOpacity
+              key={t.key}
+              style={[styles.tab, optChild === t.key && styles.tabActive]}
+              onPress={() => { setOptChild(t.key); setNewExtras({}); setEditingItem(null); }}
+            >
+              <Text style={[styles.tabText, optChild === t.key && styles.tabTextActive]}>{t.labelPlural}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {currentLevelIndex >= LEVELS.length && (
         <View style={styles.tabsRow}>
           {Object.values(UE_CHILDREN).map((t) => (
             <TouchableOpacity
@@ -319,6 +389,9 @@ export default function AcademicStructureScreen({ navigation }) {
         {currentLevel.key === 'semestres' && (
           <ExtraInputs fields={EXTRA_FIELDS.semestres} values={newExtras} onChange={setNewExtras} />
         )}
+        {currentLevel.key === 'matieres' && specs.length > 0 && (
+          <SpecialitePicker specs={specs} value={newSpecs} onChange={setNewSpecs} />
+        )}
 
         {loading ? (
           <ActivityIndicator color="#00f2fe" style={{ marginTop: 30 }} />
@@ -351,6 +424,9 @@ export default function AcademicStructureScreen({ navigation }) {
                     item={item}
                     onChange={(extras) => setEditingItem({ ...editingItem, extras })}
                   />
+                  {currentLevel.key === 'matieres' && specs.length > 0 && (
+                    <SpecialitePicker specs={specs} value={editingItem.specs || []} onChange={(v) => setEditingItem({ ...editingItem, specs: v })} />
+                  )}
                 </View>
               ) : (
                 <TouchableOpacity
@@ -370,7 +446,7 @@ export default function AcademicStructureScreen({ navigation }) {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.itemName, !item.actif && styles.itemNameInactive]}>{item.nom}</Text>
                     {(() => {
-                      const s = summaryOf(currentLevel.key, item);
+                      const s = summaryOf(currentLevel.key, item, specNames);
                       return s ? <Text style={[styles.summaryText, s.warn && styles.summaryWarn]}>{s.text}</Text> : null;
                     })()}
                     {!item.actif && <Text style={styles.inactiveBadge}>Désactivé</Text>}
@@ -388,6 +464,7 @@ export default function AcademicStructureScreen({ navigation }) {
                         id: item._id,
                         nom: item.nom,
                         extras: Object.fromEntries((EXTRA_FIELDS[currentLevel.key] || []).map((f) => [f.key, item[f.key] ?? ''])),
+                        specs: item.specialites || [],
                       })}
                       style={styles.iconBtn}
                     >

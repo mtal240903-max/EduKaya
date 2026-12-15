@@ -1,12 +1,13 @@
 const User = require('../models/User');
 const Option = require('../models/Option');
+const Specialite = require('../models/Specialite');
 const { publicUser } = require('../utils/publicUser');
-const { profileState, NEXT_SEMESTER_MIN_DAYS, MAX_SEMESTRE } = require('../utils/academicAccess');
+const { profileState, NEXT_SEMESTER_MIN_DAYS, MAX_SEMESTRE, maxSemestreFor } = require('../utils/academicAccess');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Valide { faculte, option, semestre } : l'option doit appartenir à la faculté, toutes deux actives.
-async function validateParcours({ faculte, option, semestre }) {
+async function validateParcours({ faculte, option, semestre, specialite }) {
   const n = Number(semestre);
   if (!faculte || !option) throw new Error('Choisis ta faculté et ton option.');
   if (!Number.isInteger(n) || n < 1 || n > MAX_SEMESTRE) throw new Error(`Le semestre doit être un nombre entier entre 1 et ${MAX_SEMESTRE}.`);
@@ -14,10 +15,20 @@ async function validateParcours({ faculte, option, semestre }) {
   if (!opt || !opt.actif || !opt.faculte || !opt.faculte.actif || String(opt.faculte._id) !== String(faculte)) {
     throw new Error("Cette option n'existe pas dans la faculté choisie.");
   }
-  return { faculte: opt.faculte._id, option: opt._id, semestreActuel: n };
+  const max = maxSemestreFor(opt);
+  if (n > max) throw new Error(`Cette option va de S1 à S${max} : le semestre doit être compris entre 1 et ${max}.`);
+  // 🟢 Master : si l'option a des spécialités, l'étudiant doit en choisir une (de CETTE option).
+  const specs = await Specialite.find({ option: opt._id, actif: true }).select('_id').lean();
+  let specId = null;
+  if (specs.length) {
+    if (!specialite) throw new Error('Choisis ta spécialité.');
+    if (!specs.some((s) => String(s._id) === String(specialite))) throw new Error("Cette spécialité n'existe pas dans l'option choisie.");
+    specId = specialite;
+  }
+  return { faculte: opt.faculte._id, option: opt._id, specialite: specId, semestreActuel: n };
 }
 
-const loadPublic = async (id) => publicUser(await User.findById(id).populate('faculte', 'nom').populate('option', 'nom'));
+const loadPublic = async (id) => publicUser(await User.findById(id).populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom'));
 
 // PUT /api/auth/me/academic — PREMIER choix du parcours (une seule fois).
 // Body: { faculte, option, semestre }
@@ -47,7 +58,8 @@ exports.nextSemester = async (req, res) => {
     if (profileState(user) !== 'complete' || user.role !== 'student') {
       return res.status(400).json({ status: 'error', message: "Choisis d'abord ton parcours." });
     }
-    if (user.semestreActuel >= MAX_SEMESTRE) {
+    const opt = await Option.findById(user.option).select('master').lean();
+    if (user.semestreActuel >= maxSemestreFor(opt)) {
       return res.status(400).json({ status: 'error', message: 'Tu es déjà au dernier semestre.' });
     }
     if (user.semestreChangeLe) {

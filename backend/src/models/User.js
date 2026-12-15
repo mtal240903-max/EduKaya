@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema({
   // via « passer au semestre suivant » (limité) ou par un admin. Il détermine ce qu'il peut ouvrir.
   faculte: { type: mongoose.Schema.Types.ObjectId, ref: 'Faculte', default: null },
   option: { type: mongoose.Schema.Types.ObjectId, ref: 'Option', default: null },
+  specialite: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialite', default: null }, // Master seulement
   semestreActuel: { type: Number, min: 1, max: 12, default: null },
   semestreChangeLe: { type: Date, default: null }, // dernier choix / passage au semestre suivant
 

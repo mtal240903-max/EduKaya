@@ -36,10 +36,10 @@ const DARK_THEME = {
 const LIGHT_THEME = {
   mode: 'light',
   statusBarStyle: 'dark',
-  background: '#F3F6FC',
-  backgroundDim: '#E7ECF6',
+  background: '#FFFFFF',
+  backgroundDim: '#F1F5F9',
   gradient: ['#EFF4FF', '#E6EDFB', '#DCE6FA'],
-  surface: '#FFFFFF',
+  surface: '#F8FAFC',
   surfaceAlt: '#F1F5F9',
   border: '#E2E8F0',
   borderStrong: '#CBD5E1',
@@ -56,7 +56,7 @@ const LIGHT_THEME = {
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [mode, setMode] = useState('dark');
+  const [mode, setMode] = useState('light'); // 🟢 fond blanc par défaut
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export function ThemeProvider({ children }) {
         const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY);
         if (saved === 'light' || saved === 'dark') setMode(saved);
       } catch (e) {
-        // Pas grave : on reste sur le thème sombre par défaut.
+        // Pas grave : on reste sur le thème clair par défaut.
       } finally {
         setIsReady(true);
       }

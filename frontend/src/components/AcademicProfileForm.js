@@ -7,8 +7,10 @@ import { useTheme } from '../context/ThemeContext';
 // Choix du parcours : faculté → option → semestre actuel.
 // Utilisé par l'étudiant (premier choix) et par un admin qui corrige un parcours.
 // `colors` (facultatif) force une palette (le panneau admin est toujours sombre).
-const SEMESTRES = [1, 2, 3, 4, 5, 6];
+const SEMESTRES_LICENCE = [1, 2, 3, 4, 5, 6];
+const SEMESTRES_MASTER = [1, 2, 3, 4]; // Master = autre cycle : on recommence au semestre 1
 const NIVEAU_DE = { 1: 'Licence 1', 2: 'Licence 1', 3: 'Licence 2', 4: 'Licence 2', 5: 'Licence 3', 6: 'Licence 3' };
+const NIVEAU_MASTER = { 1: 'Master 1', 2: 'Master 1', 3: 'Master 2', 4: 'Master 2' };
 
 export default function AcademicProfileForm({ initial, submitLabel = 'Enregistrer', onSubmit, colors }) {
   const { theme } = useTheme();
@@ -56,10 +58,30 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
     })();
   }, [faculteId]);
 
+  const selectedOption = options.find((o) => o._id === optionId);
+  const isMaster = !!(selectedOption && selectedOption.master);
+  const semestresList = isMaster ? SEMESTRES_MASTER : SEMESTRES_LICENCE;
+  useEffect(() => { if (semestre && !semestresList.includes(semestre)) setSemestre(null); }, [isMaster]); // eslint-disable-line
+
+  // 🟢 Master : une option peut avoir plusieurs spécialités → l'étudiant en choisit une.
+  const [specialites, setSpecialites] = useState([]);
+  const [specialiteId, setSpecialiteId] = useState(initial?.specialite || null);
+  useEffect(() => {
+    if (!optionId || !isMaster) { setSpecialites([]); return; }
+    let alive = true;
+    hierarchyService.getLevel('specialites', optionId)
+      .then((res) => { if (alive) setSpecialites((res.items || []).filter((x) => x.actif !== false)); })
+      .catch(() => { if (alive) setSpecialites([]); });
+    return () => { alive = false; };
+  }, [optionId, isMaster]);
+  const chooseOption = (id) => { if (id !== optionId) { setOptionId(id); setSpecialiteId(null); } };
+  const stepSemestre = specialites.length ? 4 : 3;
+
   const chooseFaculte = (id) => {
     if (id === faculteId) return;
     setFaculteId(id);
     setOptionId(null); // l'option dépend de la faculté
+    setSpecialiteId(null);
   };
 
   const submit = async () => {
@@ -67,10 +89,14 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
       setError('Choisis ta faculté, ton option et ton semestre actuel.');
       return;
     }
+    if (specialites.length && !specialiteId) {
+      setError('Choisis ta spécialité.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
-      await onSubmit({ faculte: faculteId, option: optionId, semestre });
+      await onSubmit({ faculte: faculteId, option: optionId, semestre, ...(specialites.length ? { specialite: specialiteId } : {}) });
     } catch (e) {
       setError(e.message || 'Enregistrement impossible.');
     } finally {
@@ -102,19 +128,26 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
         <Text style={s.muted}>Aucune option dans cette faculté pour l'instant.</Text>
       ) : (
         options.map((o) => (
-          <Row key={o._id} label={o.troncCommun ? `${o.nom} (Licence 1)` : o.nom} selected={optionId === o._id} onPress={() => setOptionId(o._id)} />
+          <Row key={o._id} label={o.troncCommun ? `${o.nom} (Licence 1)` : o.master ? `${o.nom} (Master)` : o.nom} selected={optionId === o._id} onPress={() => chooseOption(o._id)} />
         ))
       )}
 
-      <Text style={s.label}>3. Ton semestre actuel</Text>
+      {specialites.length > 0 ? (
+        <>
+          <Text style={s.label}>3. Ta spécialité</Text>
+          {specialites.map((sp) => <Row key={sp._id} label={sp.nom} selected={specialiteId === sp._id} onPress={() => setSpecialiteId(sp._id)} />)}
+        </>
+      ) : null}
+
+      <Text style={s.label}>{stepSemestre}. Ton semestre actuel</Text>
       <View style={s.chips}>
-        {SEMESTRES.map((n) => (
+        {semestresList.map((n) => (
           <TouchableOpacity key={n} style={[s.chip, semestre === n && s.chipOn]} onPress={() => setSemestre(n)}>
             <Text style={[s.chipText, semestre === n && s.chipTextOn]}>S{n}</Text>
           </TouchableOpacity>
         ))}
       </View>
-      {semestre ? <Text style={s.muted}>{NIVEAU_DE[semestre]} · tu verras aussi les semestres précédents et le suivant.</Text> : null}
+      {semestre ? <Text style={s.muted}>{(isMaster ? NIVEAU_MASTER : NIVEAU_DE)[semestre]} · tu verras aussi les semestres précédents et le suivant.</Text> : null}
 
       {error ? <Text style={s.error}>{error}</Text> : null}
 

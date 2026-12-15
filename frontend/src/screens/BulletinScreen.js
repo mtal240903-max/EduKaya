@@ -208,9 +208,20 @@ export default function BulletinScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader variant="back" title="Mon bulletin" subtitle="Notes, moyennes et crédits" navigation={navigation} />
+      <AppHeader
+        variant="root"
+        rightActions={[
+          { key: 'downloads', icon: 'cloud-download-outline', onPress: () => navigation && navigation.navigate('Downloads') },
+          { key: 'notifications', icon: 'notifications-outline', showDot: true, onPress: () => navigation && navigation.navigate('NotificationsSettings') },
+          { key: 'profile', icon: 'person', onPress: () => navigation && navigation.navigate('Profile') },
+        ]}
+      />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <View style={{ marginBottom: 12 }}>
+            <Text style={styles.mainTitle}>Mon bulletin</Text>
+            <Text style={styles.mainSub}>Saisis tes notes : les moyennes, les crédits validés et la mention se calculent seuls.</Text>
+          </View>
           {semestres.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
               {semestres.map((s) => (
@@ -287,6 +298,8 @@ const getStyles = (theme) => {
     semChipOn: { backgroundColor: theme.accent, borderColor: theme.accent },
     semChipText: { color: theme.textPrimary, fontSize: 12, fontWeight: '600' },
     semChipTextOn: { color: onAccent, fontWeight: 'bold' },
+    mainTitle: { fontSize: 24, fontWeight: 'bold', color: theme.textPrimary, marginBottom: 2 },
+    mainSub: { fontSize: 11, color: theme.textSecondary || theme.textMuted, lineHeight: 15 },
     title: { color: theme.textPrimary, fontSize: 18, fontWeight: 'bold' },
     sub: { color: theme.textMuted, fontSize: 12, marginTop: 4 },
     saveState: { color: theme.textMuted, fontSize: 11, marginTop: 6, marginBottom: 14 },

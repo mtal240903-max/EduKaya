@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Animated, Dimensions, PanResponder } from 'react-native';
 import { Home, BookOpen, FileText, Download, User, GraduationCap } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useAuth } from '../../context/AuthContext';
+import { ClipboardList } from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const BUBBLE_SIZE = 60;
@@ -9,7 +11,17 @@ const MARGIN_BOTTOM = 120;
 const MARGIN_TOP = 80;
 
 export default function FloatingNavigation({ navigation }) {
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  // Le bulletin (notes personnelles) n'existe que pour les étudiants.
+  const menuEntries = [
+    { screen: 'Home', label: 'Accueil', icon: Home, color: '#38BDF8' },
+    { screen: 'Library', label: 'Bibliothèque', icon: BookOpen, color: '#34D399' },
+    { screen: 'Revision', label: 'Révisions', icon: FileText, color: '#FBBF24' },
+    ...(user?.role === 'student' ? [{ screen: 'Bulletin', label: 'Bulletin', icon: ClipboardList, color: '#FB923C' }] : []),
+    { screen: 'Downloads', label: 'Téléchargements', icon: Download, color: '#A78BFA' },
+    { screen: 'Profile', label: 'Profil', icon: User, color: '#F472B6' },
+  ];
   const panY = useRef(new Animated.Value(SCREEN_HEIGHT * 0.5)).current;
   const menuAnim = useRef(new Animated.Value(0)).current;
 
@@ -92,50 +104,21 @@ export default function FloatingNavigation({ navigation }) {
               { transform: [{ scale: menuScale }], opacity: menuOpacity }
             ]}
           >
-            <TouchableOpacity 
-              style={[styles.menuItem, { top: -140, right: 75 }]} 
-              onPress={() => handleNavigate('Home')}
-              accessibilityLabel="Accueil"
-            >
-              <Text style={styles.menuText}>Accueil</Text>
-              <View style={styles.iconCircle}><Home color="#38BDF8" size={18} /></View>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[styles.menuItem, { top: -75, right: 90 }]} 
-              onPress={() => handleNavigate('Library')}
-              accessibilityLabel="Bibliothèque"
-            >
-              <Text style={styles.menuText}>Bibliothèque</Text>
-              <View style={styles.iconCircle}><BookOpen color="#34D399" size={18} /></View>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[styles.menuItem, { top: -10, right: 95 }]} 
-              onPress={() => handleNavigate('Revision')}
-              accessibilityLabel="Révisions"
-            >
-              <Text style={styles.menuText}>Révisions</Text>
-              <View style={styles.iconCircle}><FileText color="#FBBF24" size={18} /></View>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[styles.menuItem, { top: 55, right: 90 }]} 
-              onPress={() => handleNavigate('Downloads')}
-              accessibilityLabel="Téléchargements"
-            >
-              <Text style={styles.menuText}>Téléchargements</Text>
-              <View style={styles.iconCircle}><Download color="#A78BFA" size={18} /></View>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[styles.menuItem, { top: 120, right: 75 }]} 
-              onPress={() => handleNavigate('Profile')}
-              accessibilityLabel="Profil"
-            >
-              <Text style={styles.menuText}>Profil</Text>
-              <View style={styles.iconCircle}><User color="#F472B6" size={18} /></View>
-            </TouchableOpacity>
+            {menuEntries.map((e, i) => {
+              const d = i - (menuEntries.length - 1) / 2;
+              const Icon = e.icon;
+              return (
+                <TouchableOpacity
+                  key={e.screen}
+                  style={[styles.menuItem, { top: -10 + d * 65, right: Math.round(95 - 5 * d * d) }]}
+                  onPress={() => handleNavigate(e.screen)}
+                  accessibilityLabel={e.label}
+                >
+                  <Text style={styles.menuText}>{e.label}</Text>
+                  <View style={styles.iconCircle}><Icon color={e.color} size={18} /></View>
+                </TouchableOpacity>
+              );
+            })}
           </Animated.View>
         )}
 

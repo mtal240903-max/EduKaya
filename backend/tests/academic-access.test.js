@@ -3,12 +3,14 @@
 const Module = require('module');
 const root = require('path').resolve(__dirname, '../src');
 
-const OPTIONS = { O_zoo: { faculte: 'F1', tc: false }, O_tc: { faculte: 'F1', tc: true }, O_other: { faculte: 'F1', tc: false }, O_f2: { faculte: 'F2', tc: false } };
-const NIVEAUX = { N_tc1: 'O_tc', N_z2: 'O_zoo', N_o: 'O_other' };
+const OPTIONS = { O_zoo: { faculte: 'F1', tc: false }, O_tc: { faculte: 'F1', tc: true }, O_other: { faculte: 'F1', tc: false }, O_f2: { faculte: 'F2', tc: false }, O_master: { faculte: 'F1', tc: false, master: true } };
+const SPECS = { SP_A: 'O_master', SP_B: 'O_master' };
+const NIVEAUX = { N_tc1: 'O_tc', N_z2: 'O_zoo', N_o: 'O_other', N_m1: 'O_master' };
 const SEMESTRES = [
   { _id: 'S1', numero: 1, niveau: 'N_tc1' }, { _id: 'S2', numero: 2, niveau: 'N_tc1' },
   { _id: 'S3', numero: 3, niveau: 'N_z2' }, { _id: 'S4', numero: 4, niveau: 'N_z2' }, { _id: 'S5', numero: 5, niveau: 'N_z2' },
   { _id: 'Sx', numero: null, niveau: 'N_z2' }, { _id: 'S_o', numero: 1, niveau: 'N_o' },
+  { _id: 'M1', numero: 1, niveau: 'N_m1' }, { _id: 'M2', numero: 2, niveau: 'N_m1' }, { _id: 'M3', numero: 3, niveau: 'N_m1' },
 ];
 const db = { updates: [], user: null };
 const chain = (v) => ({ select() { return this; }, lean() { return this; }, populate() { return this; }, distinct: async () => v, then: (r) => r(v) });
@@ -16,7 +18,10 @@ const chain = (v) => ({ select() { return this; }, lean() { return this; }, popu
 const fakes = {
   [`${root}/models/Option.js`]: {
     find: (q) => chain(Object.keys(OPTIONS).filter((id) => OPTIONS[id].faculte === q.faculte && OPTIONS[id].tc === q.troncCommun)),
-    findById: (id) => chain(OPTIONS[id] ? { _id: id, actif: true, faculte: { _id: OPTIONS[id].faculte, actif: true } } : null),
+    findById: (id) => chain(OPTIONS[id] ? { _id: id, actif: true, master: !!OPTIONS[id].master, faculte: { _id: OPTIONS[id].faculte, actif: true } } : null),
+  },
+  [`${root}/models/Specialite.js`]: {
+    find: (q) => chain(Object.keys(SPECS).filter((id) => SPECS[id] === q.option).map((id) => ({ _id: id }))),
   },
   [`${root}/models/Niveau.js`]: {
     find: (q) => chain(Object.keys(NIVEAUX).filter((id) => q.option.$in.includes(NIVEAUX[id]))),
@@ -107,6 +112,47 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   res = mkRes(); db.user = { ...blank(), role: 'admin' };
   await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_zoo', semestre: 2 } }, res);
   assert('un admin n\'a pas de parcours étudiant → 403', res.code === 403);
+
+  const master = (o = {}) => student({ option: 'O_master', semestreActuel: 1, ...o });
+  // Spécialités du Master
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_master', semestre: 1 } }, res);
+  assert('Master avec spécialités : sans spécialité → 400', res.code === 400 && /spécialité/.test(res.body.message || ''));
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_master', semestre: 1, specialite: 'SP_Z' } }, res);
+  assert('spécialité inconnue / d\'une autre option → 400', res.code === 400);
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_zoo', semestre: 2, specialite: 'SP_A' } }, res);
+  assert('option sans spécialité : la spécialité envoyée est ignorée (null)', res.code === 200 && db.updates.at(-1).specialite === null);
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_master', semestre: 1, specialite: 'SP_A' } }, res);
+  assert('Master + spécialité valide → 200 et enregistrée', res.code === 200 && db.updates.at(-1).specialite === 'SP_A');
+  const cond = A.specialiteCondition(master({ specialite: 'SP_A' }));
+  assert('condition UE : communes + celles de SP_A', JSON.stringify(cond) === JSON.stringify({ $or: [{ specialites: { $exists: false } }, { specialites: { $size: 0 } }, { specialites: 'SP_A' }] }));
+  assert('sans spécialité : seulement les UE communes', A.specialiteCondition(master({ specialite: null })).$or.length === 2);
+  assert('ancien compte (legacy) ou admin : aucune condition', A.specialiteCondition(student({ faculte: null, option: null, semestreActuel: null })) === null && A.specialiteCondition({ role: 'admin' }) === null);
+
+  // Master : autre cycle, les semestres recommencent à S1 (S1 à S4), sans le tronc commun de Licence
+  let mset = await A.getAcademicSemestreIds(master());
+  assert('Master S1 → M1, M2 (un devant), pas M3', sorted(mset) === 'M1,M2');
+  assert('Master : pas de tronc commun de Licence (S1/S2 tronc commun fermés)', !mset.has('S1') && !mset.has('S2'));
+  assert('Master : pas les semestres d\'une autre option', !mset.has('S_o') && !mset.has('S3'));
+  assert('Licence : toujours le tronc commun (non-régression)', (await A.getAcademicSemestreIds(student({ semestreActuel: 3 }))).has('S1'));
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_master', semestre: 1, specialite: 'SP_A' } }, res);
+  assert('Master : démarre au semestre 1 → 200', res.code === 200 && db.updates.at(-1).semestreActuel === 1);
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_master', semestre: 5, specialite: 'SP_A' } }, res);
+  assert('Master : S5 → 400 (le Master va de S1 à S4)', res.code === 400);
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_zoo', semestre: 6 } }, res);
+  assert('Licence : S6 → 200', res.code === 200);
+  res = mkRes(); db.user = blank();
+  await P.setAcademic({ user: db.user, body: { faculte: 'F1', option: 'O_zoo', semestre: 7 } }, res);
+  assert('Licence : S7 → 400 (le Master est un autre cycle)', res.code === 400);
+  res = mkRes(); db.updates = []; db.user = master({ semestreActuel: 4, semestreChangeLe: new Date('2020-01-01') });
+  await P.nextSemester({ user: db.user }, res);
+  assert('Master S4 → dernier semestre, refusé', res.code === 400 && db.updates.length === 0);
 
   console.log(ok ? '\nTOUS LES TESTS PASSENT' : '\nÉCHECS');
   process.exit(ok ? 0 : 1);

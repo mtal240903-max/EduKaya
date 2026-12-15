@@ -4,7 +4,7 @@ const Matiere = require('../models/Matiere');
 const Ecu = require('../models/Ecu');
 const Faculte = require('../models/Faculte');
 const Bulletin = require('../models/Bulletin');
-const { profileState, getAcademicSemestreIds } = require('../utils/academicAccess');
+const { profileState, getAcademicSemestreIds, specialiteCondition } = require('../utils/academicAccess');
 const { computeBulletin } = require('../utils/bulletinCalc');
 const { buildBulletinPdf } = require('../utils/bulletinPdf');
 
@@ -43,8 +43,9 @@ async function loadAllowedSemestre(req, res) {
 }
 
 // Tableau du semestre : UE actives, avec leurs ECU actifs (ou l'UE elle-même si elle n'a aucun ECU).
-async function loadTable(semestreId) {
-  const ues = await Matiere.find({ semestre: semestreId, actif: true }).sort({ _id: 1 });
+async function loadTable(semestreId, user) {
+  // 🟢 Master : UE communes + celles de SA spécialité seulement.
+  const ues = await Matiere.find({ semestre: semestreId, actif: true, ...(specialiteCondition(user) || {}) }).sort({ _id: 1 });
   const ecus = ues.length ? await Ecu.find({ matiere: { $in: ues.map((u) => u._id) }, actif: true }).sort({ _id: 1 }) : [];
   return ues.map((ue) => {
     const mine = ecus.filter((e) => String(e.matiere) === String(ue._id));
@@ -57,7 +58,7 @@ async function loadTable(semestreId) {
 
 async function buildPayload(req, semestre) {
   const [table, faculte, bulletin] = await Promise.all([
-    loadTable(semestre._id),
+    loadTable(semestre._id, req.user),
     Faculte.findById(req.user.faculte).select('nom seuilValidation'),
     Bulletin.findOne({ user: req.user.id, semestre: semestre._id }),
   ]);
@@ -123,7 +124,7 @@ exports.saveNotes = async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'notes doit être une liste.' });
     }
 
-    const table = await loadTable(semestre._id);
+    const table = await loadTable(semestre._id, req.user);
     const validKeys = new Set(table.flatMap((u) => u.items.map((i) => i.cle)));
     const seen = new Set();
     const clean = [];

@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const semestreSchema = new mongoose.Schema({
   nom: { type: String, required: true, trim: true },
   niveau: { type: mongoose.Schema.Types.ObjectId, ref: 'Niveau', required: true },
-  // 🟢 Numéro du semestre dans le cursus (1 à 6) : sert à ordonner les semestres
+  // 🟢 Numéro du semestre dans le cursus (1 à 6 en Licence, 1 à 4 en Master) : sert à ordonner les semestres
   // (accès « semestre actuel + précédents + suivant ») et à l'affichage du bulletin.
   numero: { type: Number, min: 1, max: 12, default: null },
   actif: { type: Boolean, default: true }

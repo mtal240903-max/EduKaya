@@ -70,7 +70,7 @@ exports.getUsers = async (req, res) => {
       ];
     }
 
-    const users = await User.find(filter).select('-password -refreshToken').populate('faculte', 'nom').populate('option', 'nom').sort({ createdAt: -1 });
+    const users = await User.find(filter).select('-password -refreshToken').populate('faculte', 'nom').populate('option', 'nom').populate('specialite', 'nom').sort({ createdAt: -1 });
     res.status(200).json({ status: 'success', count: users.length, users });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
@@ -144,7 +144,7 @@ exports.toggleBanUser = async (req, res) => {
 };
 
 // PATCH /api/admin/users/:id/academic  (scope 'utilisateurs') — corrige le parcours d'un étudiant
-// Body: { faculte, option, semestre }. Sans limite de fréquence (c'est le chemin « erreur de choix »).
+// Body: { faculte, option, specialite?, semestre }. Sans limite de fréquence (c'est le chemin « erreur de choix »).
 exports.updateUserAcademic = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -153,7 +153,7 @@ exports.updateUserAcademic = async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Seuls les comptes étudiants ont un parcours.' });
     }
     const parcours = await validateParcours(req.body);
-    const avant = { faculte: user.faculte, option: user.option, semestreActuel: user.semestreActuel };
+    const avant = { faculte: user.faculte, option: user.option, specialite: user.specialite, semestreActuel: user.semestreActuel };
     Object.assign(user, parcours, { semestreChangeLe: null });
     await user.save();
 

@@ -191,11 +191,11 @@ export default function DownloadsScreen({ navigation }) {
               >
                 <View style={styles.docCardLeft}>
                   <View style={[styles.docIconBox, { backgroundColor: theme.mode === 'dark' ? '#38BDF820' : 'rgba(8, 145, 178, 0.12)', borderColor: theme.mode === 'dark' ? '#38BDF850' : 'rgba(8, 145, 178, 0.3)' }]}>
-                    <FileText color={theme.accentAlt} size={22} />
+                    <FileText color={theme.accentAlt} size={18} />
                   </View>
                   <View style={styles.docInfos}>
                     <Text style={styles.docTitle} numberOfLines={1}>{item.titre}</Text>
-                    <Text style={styles.docMeta}>
+                    <Text style={styles.docMeta} numberOfLines={1}>
                       {item.matiere}  •  {item.niveau}  •  {item.semestre}
                     </Text>
                     <View style={styles.docSubMetaRow}>
@@ -209,16 +209,18 @@ export default function DownloadsScreen({ navigation }) {
                 </View>
 
                 <View style={styles.docCardRight}>
-                  <TouchableOpacity style={styles.openIconButton} onPress={() => handleOpen(item)}>
-                    <Eye color={theme.accentAlt} size={16} />
-                  </TouchableOpacity>
-                  <View style={styles.statusRow}>
-                    <CheckCircle2 color={theme.success} size={12} style={{ marginRight: 4 }} />
-                    <Text style={styles.statusText}>Disponible hors ligne</Text>
+                  <View style={styles.topRightActions}>
+                    <TouchableOpacity style={styles.openIconButton} onPress={() => handleOpen(item)}>
+                      <Eye color={theme.accentAlt} size={14} />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.moreButton} onPress={() => handleRemove(item)}>
+                      <MoreVertical color={theme.textMuted} size={16} />
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity style={styles.moreButton} onPress={() => handleRemove(item)}>
-                    <MoreVertical color={theme.textMuted} size={18} />
-                  </TouchableOpacity>
+                  <View style={styles.statusRow}>
+                    <CheckCircle2 color={theme.success} size={11} style={{ marginRight: 3 }} />
+                    <Text style={styles.statusText}>Hors ligne</Text>
+                  </View>
                 </View>
               </TouchableOpacity>
             ))
@@ -308,33 +310,35 @@ const getStyles = (theme) => StyleSheet.create({
   emptyText: { color: theme.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 12, textAlign: 'center' },
   emptySubtext: { color: theme.textMuted, fontSize: 12, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 },
 
+  // --- Cartes de fichiers réduites ---
   documentCard: {
-    backgroundColor: theme.surface, borderRadius: 16, padding: 14,
-    borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 12,
+    backgroundColor: theme.surface, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12,
+    borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 8,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  docCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 },
+  docCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 },
   docIconBox: {
-    width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
-    marginRight: 12, borderWidth: 1,
+    width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
+    marginRight: 10, borderWidth: 1,
   },
   docInfos: { flex: 1 },
-  docTitle: { fontSize: 14, fontWeight: '700', color: theme.textPrimary, marginBottom: 3 },
-  docMeta: { fontSize: 11, color: theme.textSecondary, marginBottom: 6 },
+  docTitle: { fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginBottom: 1 },
+  docMeta: { fontSize: 10.5, color: theme.textSecondary, marginBottom: 3 },
   docSubMetaRow: { flexDirection: 'row', alignItems: 'center' },
   fileTypeBadge: {
-    backgroundColor: theme.surfaceAlt, paddingHorizontal: 6, paddingVertical: 2,
-    borderRadius: 4, marginRight: 8, borderWidth: 1, borderColor: theme.borderStrong,
+    backgroundColor: theme.surfaceAlt, paddingHorizontal: 6, paddingVertical: 1,
+    borderRadius: 4, marginRight: 6, borderWidth: 1, borderColor: theme.borderStrong,
   },
   fileTypeText: { fontSize: 9, fontWeight: '700', color: theme.accentAlt },
-  docDetailsText: { fontSize: 10, color: theme.textMuted, marginRight: 8 },
+  docDetailsText: { fontSize: 10, color: theme.textMuted, marginRight: 6 },
 
-  docCardRight: { alignItems: 'flex-end', justifyContent: 'space-between', height: '100%' },
+  docCardRight: { alignItems: 'flex-end', justifyContent: 'space-between' },
+  topRightActions: { flexDirection: 'row', alignItems: 'center', marginBottom: 3 },
   openIconButton: {
-    width: 28, height: 28, borderRadius: 8, backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(8, 145, 178, 0.1)',
-    justifyContent: 'center', alignItems: 'center', marginBottom: 6,
+    width: 24, height: 24, borderRadius: 7, backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(8, 145, 178, 0.1)',
+    justifyContent: 'center', alignItems: 'center', marginRight: 4,
   },
-  statusRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  statusRow: { flexDirection: 'row', alignItems: 'center' },
   statusText: { fontSize: 9, color: theme.success, fontWeight: '600' },
   moreButton: { padding: 2 },
 

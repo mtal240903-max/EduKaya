@@ -396,7 +396,7 @@ export default function AdminDashboardScreen({ navigation }) {
                 {user.role === 'student' && (
                   <Text style={styles.cardSubtitle}>
                     {user.semestreActuel
-                      ? `${user.faculte?.nom || '—'} · ${user.option?.nom || '—'} · S${user.semestreActuel}`
+                      ? `${user.faculte?.nom || '—'} · ${user.option?.nom || '—'}${user.specialite?.nom ? ' · ' + user.specialite.nom : ''} · S${user.semestreActuel}`
                       : 'Parcours non choisi'}
                   </Text>
                 )}
@@ -406,7 +406,7 @@ export default function AdminDashboardScreen({ navigation }) {
               <View style={{ marginTop: 8 }}>
                 <AcademicProfileForm
                   colors={{ text: '#e2e8f0', muted: '#64748b', border: '#1e293b', surface: '#0b1120', accent: '#00f2fe', onAccent: '#070b14' }}
-                  initial={{ faculte: user.faculte?._id, option: user.option?._id, semestreActuel: user.semestreActuel }}
+                  initial={{ faculte: user.faculte?._id, option: user.option?._id, specialite: user.specialite?._id, semestreActuel: user.semestreActuel }}
                   submitLabel="Enregistrer le parcours"
                   onSubmit={(payload) => handleSaveParcours(user._id, payload)}
                 />

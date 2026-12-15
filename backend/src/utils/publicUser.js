@@ -21,6 +21,8 @@ const publicUser = (user) => ({
   faculteNom: refNom(user.faculte),
   option: refId(user.option),
   optionNom: refNom(user.option),
+  specialite: refId(user.specialite),
+  specialiteNom: refNom(user.specialite),
   semestreActuel: user.semestreActuel || null,
   semestreChangeLe: user.semestreChangeLe || null,
   // 'complete' | 'legacy' (ancien compte, pas encore choisi) | 'required' (à choisir obligatoirement)

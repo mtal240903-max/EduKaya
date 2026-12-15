@@ -18,7 +18,7 @@ const ECU = [
   { _id: 'E2', matiere: 'U1', nom: 'Analyse', credits: 2, poidsTD: 40, poidsDevoir: 60 },
 ];
 const fakes = {
-  [`${root}/models/Option.js`]: { find: () => chain(['O_tc']) },
+  [`${root}/models/Option.js`]: { find: () => chain(['O_tc']), findById: () => chain({ master: false }) },
   [`${root}/models/Niveau.js`]: { find: () => chain(['N1']) },
   [`${root}/models/Semestre.js`]: {
     find: () => chain([{ _id: 'S1', numero: 1 }]),

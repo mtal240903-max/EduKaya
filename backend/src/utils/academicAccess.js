@@ -16,6 +16,19 @@ const Semestre = require('../models/Semestre');
 const RULES_START = new Date(process.env.ACADEMIC_RULES_START || '2026-12-15T00:00:00Z');
 const NEXT_SEMESTER_MIN_DAYS = 120; // un passage au semestre suivant par période de quatre mois
 const MAX_SEMESTRE = 12;
+const MAX_SEMESTRE_LICENCE = 6; // Licence : S1 à S6
+const MAX_SEMESTRE_MASTER = 4;  // Master : autre cycle, S1 à S4
+const maxSemestreFor = (option) => (option && option.master ? MAX_SEMESTRE_MASTER : MAX_SEMESTRE_LICENCE);
+
+// 🟢 Condition Mongo sur Matiere : un étudiant (profil choisi) voit les UE communes
+// (specialites vide) + celles de SA spécialité. null = aucune restriction.
+function specialiteCondition(user) {
+  if (!user || user.role !== 'student' || profileState(user) !== 'complete') return null;
+  const spec = user.specialite && user.specialite._id ? user.specialite._id : user.specialite;
+  const or = [{ specialites: { $exists: false } }, { specialites: { $size: 0 } }];
+  if (spec) or.push({ specialites: spec });
+  return { $or: or };
+}
 
 const idStr = (v) => (v && v._id ? String(v._id) : v ? String(v) : null);
 
@@ -36,6 +49,9 @@ function semestreWithinWindow(numero, semestreActuel) {
 
 // Options accessibles dans la faculté de l'étudiant : la sienne + les « tronc commun ».
 async function allowedOptionIds(user) {
+  // Un étudiant de Master (autre cycle) n'a pas le tronc commun de Licence : seulement son option.
+  const own = await Option.findById(idStr(user.option)).select('master').lean();
+  if (own && own.master) return [idStr(user.option)];
   const troncs = await Option.find({ faculte: user.faculte, troncCommun: true, actif: true }).distinct('_id');
   return Array.from(new Set([idStr(user.option), ...troncs.map(String)]));
 }
@@ -83,6 +99,6 @@ async function canBrowseChildren(user, levelName, parentId) {
 }
 
 module.exports = {
-  RULES_START, NEXT_SEMESTER_MIN_DAYS, MAX_SEMESTRE,
+  RULES_START, NEXT_SEMESTER_MIN_DAYS, MAX_SEMESTRE, maxSemestreFor, specialiteCondition,
   profileState, semestreWithinWindow, allowedOptionIds, getAcademicSemestreIds, canBrowseChildren,
 };

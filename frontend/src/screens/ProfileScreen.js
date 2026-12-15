@@ -301,7 +301,7 @@ export default function ProfileScreen({ navigation }) {
                 <View style={{ marginLeft: 12 }}>
                   <Text style={styles.menuItemTitle}>Mon parcours</Text>
                   <Text style={styles.menuItemSub}>
-                    {user?.profil === 'complete' ? `Semestre ${user.semestreActuel} · ${user.optionNom || ''}` : 'Faculté, option, semestre'}
+                    {user?.profil === 'complete' ? `Semestre ${user.semestreActuel} · ${user.optionNom || ''}${user.specialiteNom ? ' · ' + user.specialiteNom : ''}` : 'Faculté, option, semestre'}
                   </Text>
                 </View>
               </View>
