@@ -17,7 +17,10 @@ import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 import PromoCarousel from '../components/PromoCarousel';
 import ProfileReminder from '../components/ProfileReminder';
+<<<<<<< HEAD
 import BulletinShortcut from '../components/BulletinShortcut';
+=======
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 import { FEATURES } from '../config/features';
 import libraryService from '../services/libraryService';
 import downloadService from '../services/downloadService';
@@ -129,11 +132,14 @@ export default function HomeScreen({ navigation }) {
       {/* Contenu Défilable */}
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         
+<<<<<<< HEAD
         {/* 🟢 Page de garde : affiches EduKaya qui défilent automatiquement */}
         <PromoCarousel />
         <ProfileReminder navigation={navigation} />
         <BulletinShortcut navigation={navigation} />
 
+=======
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
         {/* Message de bienvenue personnalisé */}
         <View style={styles.welcomeContainer}>
           <Text style={styles.welcomeText}>
@@ -157,6 +163,13 @@ export default function HomeScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
+<<<<<<< HEAD
+=======
+        {/* 🟢 Page de garde : affiches EduKaya qui défilent automatiquement */}
+        <PromoCarousel />
+        <ProfileReminder navigation={navigation} />
+
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
         {/* Carte "Reprendre" — basée sur la progression réelle de révision (SM-2) */}
         <View style={styles.resumeCard}>
           <View style={styles.resumeInfo}>

@@ -2,8 +2,11 @@ import React, { useState, useRef } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Animated, Dimensions, PanResponder } from 'react-native';
 import { Home, BookOpen, FileText, Download, User, GraduationCap } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+<<<<<<< HEAD
 import { useAuth } from '../../context/AuthContext';
 import { ClipboardList } from 'lucide-react-native';
+=======
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const BUBBLE_SIZE = 60;
@@ -11,14 +14,22 @@ const MARGIN_BOTTOM = 120;
 const MARGIN_TOP = 80;
 
 export default function FloatingNavigation({ navigation }) {
+<<<<<<< HEAD
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   // Le bulletin (notes personnelles) n'existe que pour les étudiants.
+=======
+  const [isOpen, setIsOpen] = useState(false);
+  // Le bulletin n'est accessible que depuis le Profil.
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   const menuEntries = [
     { screen: 'Home', label: 'Accueil', icon: Home, color: '#38BDF8' },
     { screen: 'Library', label: 'Bibliothèque', icon: BookOpen, color: '#34D399' },
     { screen: 'Revision', label: 'Révisions', icon: FileText, color: '#FBBF24' },
+<<<<<<< HEAD
     ...(user?.role === 'student' ? [{ screen: 'Bulletin', label: 'Bulletin', icon: ClipboardList, color: '#FB923C' }] : []),
+=======
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
     { screen: 'Downloads', label: 'Téléchargements', icon: Download, color: '#A78BFA' },
     { screen: 'Profile', label: 'Profil', icon: User, color: '#F472B6' },
   ];

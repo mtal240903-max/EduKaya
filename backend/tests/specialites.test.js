@@ -32,6 +32,25 @@ const { semestreSpecialiteCredits } = require(`${root}/utils/ueCredits.js`);
   const err2 = await new Specialite({ nom: '  ' }).validate().then(() => null, (e) => e);
   assert('Spécialité sans nom ni option refusée', !!err2);
 
+<<<<<<< HEAD
+=======
+  // Liste publique (inscription) : seulement facultés / options / spécialités actives, jamais le reste
+  const H = require(`${root}/controllers/hierarchyController.js`);
+  const Faculte = require(`${root}/models/Faculte.js`);
+  let seen = null;
+  Faculte.find = (f) => { seen = f; return { sort: () => ({ select: () => ({ lean: async () => [{ _id: 'F1', nom: 'Sciences' }] }) }) }; };
+  const mkRes = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
+  let r = mkRes();
+  await H.getPublicLevel({ params: { level: 'facultes' }, query: {} }, r);
+  assert('public : facultés actives renvoyées', r.code === 200 && r.body.items.length === 1 && seen.actif === true);
+  r = mkRes();
+  await H.getPublicLevel({ params: { level: 'matieres' }, query: {} }, r);
+  assert('public : les UE (contenu) ne sont PAS exposées', r.code === 404);
+  r = mkRes();
+  await H.getPublicLevel({ params: { level: 'options' }, query: {} }, r);
+  assert('public : options sans faculté → 400', r.code === 400);
+
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   console.log(ok ? '\nTOUS LES TESTS PASSENT' : '\nÉCHECS');
   process.exit(ok ? 0 : 1);
 })();

@@ -7,6 +7,11 @@ const unwrap = (promise) =>
 
 // 'level' est l'un de : facultes | options | niveaux | semestres | matieres | chapitres
 export const hierarchyService = {
+<<<<<<< HEAD
+=======
+  // Sans connexion (écran d'inscription) : facultes | options | specialites
+  getPublicLevel: (level, parentId) => unwrap(api.get(`/hierarchy/public/${level}`, { params: parentId ? { parentId } : {} })),
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   getLevel: (level, parentId) => unwrap(api.get(`/hierarchy/${level}`, { params: parentId ? { parentId } : {} })),
   // Liste plate avec fil d'Ariane, pour les sélecteurs de formulaires (level: semestres|matieres|chapitres)
   getFlatList: (level) => unwrap(api.get(`/hierarchy/flat/${level}`)),

@@ -12,7 +12,13 @@ const SEMESTRES_MASTER = [1, 2, 3, 4]; // Master = autre cycle : on recommence a
 const NIVEAU_DE = { 1: 'Licence 1', 2: 'Licence 1', 3: 'Licence 2', 4: 'Licence 2', 5: 'Licence 3', 6: 'Licence 3' };
 const NIVEAU_MASTER = { 1: 'Master 1', 2: 'Master 1', 3: 'Master 2', 4: 'Master 2' };
 
+<<<<<<< HEAD
 export default function AcademicProfileForm({ initial, submitLabel = 'Enregistrer', onSubmit, colors }) {
+=======
+export default function AcademicProfileForm({ initial, submitLabel = 'Enregistrer', onSubmit, colors, loadLevel }) {
+  // `loadLevel` : source des listes. Par défaut l'API connectée ; l'inscription passe la version publique.
+  const load = loadLevel || hierarchyService.getLevel;
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   const { theme } = useTheme();
   const c = colors || {
     text: theme.textPrimary, muted: theme.textMuted, border: theme.border,
@@ -33,7 +39,11 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
   useEffect(() => {
     (async () => {
       try {
+<<<<<<< HEAD
         const res = await hierarchyService.getLevel('facultes');
+=======
+        const res = await load('facultes');
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
         setFacultes(res.items || []);
       } catch (e) {
         setError(e.message || 'Impossible de charger les facultés.');
@@ -48,7 +58,11 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
     (async () => {
       setLoadingOptions(true);
       try {
+<<<<<<< HEAD
         const res = await hierarchyService.getLevel('options', faculteId);
+=======
+        const res = await load('options', faculteId);
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
         setOptions(res.items || []);
       } catch (e) {
         setOptions([]);
@@ -58,7 +72,17 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
     })();
   }, [faculteId]);
 
+<<<<<<< HEAD
   const selectedOption = options.find((o) => o._id === optionId);
+=======
+  // Cycle : Licence ou Master (le Master recommence au semestre 1). Déduit de l'option si on corrige un parcours.
+  const [cycle, setCycle] = useState(null);
+  const selectedOption = options.find((o) => o._id === optionId);
+  useEffect(() => {
+    if (cycle === null && selectedOption) setCycle(selectedOption.master ? 'master' : 'licence');
+  }, [selectedOption, cycle]);
+  const optionsOfCycle = cycle ? options.filter((o) => (cycle === 'master') === !!o.master) : [];
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   const isMaster = !!(selectedOption && selectedOption.master);
   const semestresList = isMaster ? SEMESTRES_MASTER : SEMESTRES_LICENCE;
   useEffect(() => { if (semestre && !semestresList.includes(semestre)) setSemestre(null); }, [isMaster]); // eslint-disable-line
@@ -69,24 +93,47 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
   useEffect(() => {
     if (!optionId || !isMaster) { setSpecialites([]); return; }
     let alive = true;
+<<<<<<< HEAD
     hierarchyService.getLevel('specialites', optionId)
+=======
+    load('specialites', optionId)
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
       .then((res) => { if (alive) setSpecialites((res.items || []).filter((x) => x.actif !== false)); })
       .catch(() => { if (alive) setSpecialites([]); });
     return () => { alive = false; };
   }, [optionId, isMaster]);
   const chooseOption = (id) => { if (id !== optionId) { setOptionId(id); setSpecialiteId(null); } };
+<<<<<<< HEAD
   const stepSemestre = specialites.length ? 4 : 3;
+=======
+  const chooseCycle = (value) => {
+    if (value === cycle) return;
+    setCycle(value);
+    setOptionId(null);
+    setSpecialiteId(null);
+    setSemestre(null);
+  };
+  const stepSemestre = specialites.length ? 5 : 4;
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 
   const chooseFaculte = (id) => {
     if (id === faculteId) return;
     setFaculteId(id);
     setOptionId(null); // l'option dépend de la faculté
     setSpecialiteId(null);
+<<<<<<< HEAD
+=======
+    setSemestre(null);
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   };
 
   const submit = async () => {
     if (!faculteId || !optionId || !semestre) {
+<<<<<<< HEAD
       setError('Choisis ta faculté, ton option et ton semestre actuel.');
+=======
+      setError('Choisis ta faculté, ton cycle, ton option et ton semestre actuel.');
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
       return;
     }
     if (specialites.length && !specialiteId) {
@@ -119,6 +166,7 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
       {facultes.length === 0 ? <Text style={s.muted}>Aucune faculté disponible pour l'instant.</Text> : null}
       {facultes.map((f) => <Row key={f._id} label={f.nom} selected={faculteId === f._id} onPress={() => chooseFaculte(f._id)} />)}
 
+<<<<<<< HEAD
       <Text style={s.label}>2. Ton option</Text>
       {!faculteId ? (
         <Text style={s.muted}>Choisis d'abord ta faculté.</Text>
@@ -128,13 +176,41 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
         <Text style={s.muted}>Aucune option dans cette faculté pour l'instant.</Text>
       ) : (
         options.map((o) => (
+=======
+      <Text style={s.label}>2. Ton cycle</Text>
+      {!faculteId ? (
+        <Text style={s.muted}>Choisis d'abord ta faculté.</Text>
+      ) : (
+        <View style={s.chips}>
+          {[['licence', 'Licence'], ['master', 'Master']].map(([key, label]) => (
+            <TouchableOpacity key={key} style={[s.chip, cycle === key && s.chipOn]} onPress={() => chooseCycle(key)}>
+              <Text style={[s.chipText, cycle === key && s.chipTextOn]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <Text style={s.label}>3. Ton option</Text>
+      {!faculteId || !cycle ? (
+        <Text style={s.muted}>Choisis d'abord ta faculté et ton cycle.</Text>
+      ) : loadingOptions ? (
+        <ActivityIndicator color={c.accent} style={{ marginVertical: 12 }} />
+      ) : optionsOfCycle.length === 0 ? (
+        <Text style={s.muted}>{cycle === 'master' ? 'Aucune option de Master dans cette faculté pour l\'instant.' : 'Aucune option de Licence dans cette faculté pour l\'instant.'}</Text>
+      ) : (
+        optionsOfCycle.map((o) => (
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
           <Row key={o._id} label={o.troncCommun ? `${o.nom} (Licence 1)` : o.master ? `${o.nom} (Master)` : o.nom} selected={optionId === o._id} onPress={() => chooseOption(o._id)} />
         ))
       )}
 
       {specialites.length > 0 ? (
         <>
+<<<<<<< HEAD
           <Text style={s.label}>3. Ta spécialité</Text>
+=======
+          <Text style={s.label}>4. Ta spécialité</Text>
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
           {specialites.map((sp) => <Row key={sp._id} label={sp.nom} selected={specialiteId === sp._id} onPress={() => setSpecialiteId(sp._id)} />)}
         </>
       ) : null}

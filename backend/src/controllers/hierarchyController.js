@@ -90,6 +90,31 @@ function resolveLevel(req, res) {
 
 // GET /api/hierarchy/:level?parentId=...
 // Sans parentId sur un niveau qui a un parent : renvoie tout (utile pour un écran plat/recherche).
+<<<<<<< HEAD
+=======
+// 🟢 Liste PUBLIQUE (sans connexion) pour l'écran d'inscription : facultés, options d'une faculté,
+// spécialités d'une option. Uniquement les éléments actifs et seulement le nom + les indicateurs
+// utiles au choix du parcours — jamais de documents, de crédits ni de contenu.
+exports.getPublicLevel = async (req, res) => {
+  try {
+    const key = req.params.level;
+    if (!['facultes', 'options', 'specialites'].includes(key)) {
+      return res.status(404).json({ status: 'error', message: 'Niveau inconnu.' });
+    }
+    const level = LEVELS[key];
+    const filter = { actif: true };
+    if (level.parentField) {
+      if (!req.query.parentId) return res.status(400).json({ status: 'error', message: 'parentId requis.' });
+      filter[level.parentField] = req.query.parentId;
+    }
+    const items = await level.Model.find(filter).sort({ nom: 1 }).select('nom troncCommun master logoUrl').lean();
+    res.status(200).json({ status: 'success', count: items.length, items });
+  } catch (error) {
+    res.status(400).json({ status: 'error', message: 'Requête invalide.' });
+  }
+};
+
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 exports.getLevel = async (req, res) => {
   try {
     const level = resolveLevel(req, res);

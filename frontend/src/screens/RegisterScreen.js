@@ -13,15 +13,25 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+<<<<<<< HEAD
 
 export default function RegisterScreen({ navigation }) {
   const { register } = useAuth();
+=======
+import authService from '../services/authService';
+import hierarchyService from '../services/hierarchyService';
+import AcademicProfileForm from '../components/AcademicProfileForm';
+
+export default function RegisterScreen({ navigation }) {
+  const { updateLocalUser } = useAuth();
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   const [nom, setNom] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+<<<<<<< HEAD
   const [filiere, setFiliere] = useState('Sélectionnez votre filière');
   const [niveau, setNiveau] = useState('Sélectionnez votre niveau');
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -58,6 +68,36 @@ export default function RegisterScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
+=======
+  const [acceptTerms, setAcceptTerms] = useState(false);
+
+  // Appelé par le formulaire de parcours (faculté, cycle, option, semestre) une fois celui-ci complet.
+  // Les erreurs sont lancées : le formulaire les affiche sous son bouton.
+  const handleRegister = async (parcours) => {
+    if (!nom.trim() || !email.trim() || !password || !confirmPassword) {
+      throw new Error('Veuillez remplir tous les champs obligatoires (nom, e-mail, mot de passe).');
+    }
+    if (password !== confirmPassword) {
+      throw new Error('Les mots de passe ne correspondent pas.');
+    }
+    if (!acceptTerms) {
+      throw new Error("Veuillez accepter les conditions d'utilisation.");
+    }
+
+    // 1. Création du compte : la session est enregistrée (jeton), sans encore ouvrir l'app...
+    const data = await authService.register({
+      nom: nom.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    // 2. ...puis le parcours choisi, pour entrer directement dans l'app avec un profil complet.
+    //    Si cet envoi échouait, l'app redemande le parcours à l'écran suivant (obligatoire).
+    let finalUser = data.user;
+    try {
+      finalUser = await authService.setAcademic(parcours);
+    } catch (e) { /* écran « Mon parcours » obligatoire juste après */ }
+    updateLocalUser(finalUser);
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   };
 
   return (
@@ -155,6 +195,7 @@ export default function RegisterScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
+<<<<<<< HEAD
             {/* Filière */}
             <Text style={styles.label}>Filière</Text>
             <TouchableOpacity style={styles.dropdownWrapper}>
@@ -169,6 +210,8 @@ export default function RegisterScreen({ navigation }) {
               <Ionicons name="chevron-down" size={18} color="#64748b" />
             </TouchableOpacity>
 
+=======
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
             {/* Conditions d'utilisation */}
             <View style={styles.termsRow}>
               <TouchableOpacity 
@@ -182,6 +225,7 @@ export default function RegisterScreen({ navigation }) {
               </Text>
             </View>
 
+<<<<<<< HEAD
             {/* Bouton Inscription */}
             <TouchableOpacity
               style={styles.primaryButton}
@@ -193,6 +237,16 @@ export default function RegisterScreen({ navigation }) {
                 {loading ? 'Création en cours…' : 'Créer mon compte →'}
               </Text>
             </TouchableOpacity>
+=======
+            {/* Parcours : faculté, cycle (Licence / Master), option, semestre actuel */}
+            <Text style={styles.sectionTitle}>Ton parcours</Text>
+            <AcademicProfileForm
+              colors={{ text: '#e2e8f0', muted: '#94a3b8', border: '#1e293b', surface: '#0b1120', accent: '#00f2fe', onAccent: '#070b14' }}
+              loadLevel={hierarchyService.getPublicLevel}
+              submitLabel="Créer mon compte →"
+              onSubmit={handleRegister}
+            />
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 
           </View>
 
@@ -211,6 +265,10 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+<<<<<<< HEAD
+=======
+  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 8 },
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   container: {
     flex: 1,
     backgroundColor: '#070b14',

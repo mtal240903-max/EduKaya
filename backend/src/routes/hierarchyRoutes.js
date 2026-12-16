@@ -3,6 +3,10 @@ const router = express.Router();
 const { protect, superAdminOnly } = require('../middleware/authMiddleware');
 const {
   getLevel,
+<<<<<<< HEAD
+=======
+  getPublicLevel,
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   getFlatList,
   createLevelItem,
   updateLevelItem,
@@ -13,6 +17,12 @@ const {
 } = require('../controllers/hierarchyController');
 const { uploadImage } = require('../middleware/uploadMiddleware');
 
+<<<<<<< HEAD
+=======
+// Lecture publique (inscription) : AVANT `protect`.
+router.get('/public/:level', getPublicLevel);
+
+>>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 router.use(protect);
 
 // ⚠️ Doit être déclarée AVANT '/:level', sinon Express matcherait '/flat/matieres'
