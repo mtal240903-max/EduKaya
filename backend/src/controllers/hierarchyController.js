@@ -90,8 +90,6 @@ function resolveLevel(req, res) {
 
 // GET /api/hierarchy/:level?parentId=...
 // Sans parentId sur un niveau qui a un parent : renvoie tout (utile pour un écran plat/recherche).
-<<<<<<< HEAD
-=======
 // 🟢 Liste PUBLIQUE (sans connexion) pour l'écran d'inscription : facultés, options d'une faculté,
 // spécialités d'une option. Uniquement les éléments actifs et seulement le nom + les indicateurs
 // utiles au choix du parcours — jamais de documents, de crédits ni de contenu.
@@ -114,7 +112,6 @@ exports.getPublicLevel = async (req, res) => {
   }
 };
 
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
 exports.getLevel = async (req, res) => {
   try {
     const level = resolveLevel(req, res);

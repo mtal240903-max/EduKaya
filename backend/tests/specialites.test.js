@@ -32,8 +32,6 @@ const { semestreSpecialiteCredits } = require(`${root}/utils/ueCredits.js`);
   const err2 = await new Specialite({ nom: '  ' }).validate().then(() => null, (e) => e);
   assert('Spécialité sans nom ni option refusée', !!err2);
 
-<<<<<<< HEAD
-=======
   // Liste publique (inscription) : seulement facultés / options / spécialités actives, jamais le reste
   const H = require(`${root}/controllers/hierarchyController.js`);
   const Faculte = require(`${root}/models/Faculte.js`);
@@ -50,7 +48,6 @@ const { semestreSpecialiteCredits } = require(`${root}/utils/ueCredits.js`);
   await H.getPublicLevel({ params: { level: 'options' }, query: {} }, r);
   assert('public : options sans faculté → 400', r.code === 400);
 
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   console.log(ok ? '\nTOUS LES TESTS PASSENT' : '\nÉCHECS');
   process.exit(ok ? 0 : 1);
 })();

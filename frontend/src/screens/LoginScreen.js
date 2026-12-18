@@ -49,7 +49,7 @@ export default function LoginScreen({ navigation }) {
         <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
           <View style={styles.logoRow}>
             <Image
-              source={require('../../assets/Edukaya.png')}
+              source={require('../../assets/Logoo.jpeg')}
               style={styles.logoImage}
               resizeMode="contain"
             />

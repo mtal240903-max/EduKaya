@@ -191,19 +191,11 @@ export default function DownloadsScreen({ navigation }) {
               >
                 <View style={styles.docCardLeft}>
                   <View style={[styles.docIconBox, { backgroundColor: theme.mode === 'dark' ? '#38BDF820' : 'rgba(8, 145, 178, 0.12)', borderColor: theme.mode === 'dark' ? '#38BDF850' : 'rgba(8, 145, 178, 0.3)' }]}>
-<<<<<<< HEAD
-                    <FileText color={theme.accentAlt} size={18} />
-                  </View>
-                  <View style={styles.docInfos}>
-                    <Text style={styles.docTitle} numberOfLines={1}>{item.titre}</Text>
-                    <Text style={styles.docMeta} numberOfLines={1}>
-=======
                     <FileText color={theme.accentAlt} size={22} />
                   </View>
                   <View style={styles.docInfos}>
                     <Text style={styles.docTitle} numberOfLines={1}>{item.titre}</Text>
                     <Text style={styles.docMeta}>
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
                       {item.matiere}  •  {item.niveau}  •  {item.semestre}
                     </Text>
                     <View style={styles.docSubMetaRow}>
@@ -217,20 +209,6 @@ export default function DownloadsScreen({ navigation }) {
                 </View>
 
                 <View style={styles.docCardRight}>
-<<<<<<< HEAD
-                  <View style={styles.topRightActions}>
-                    <TouchableOpacity style={styles.openIconButton} onPress={() => handleOpen(item)}>
-                      <Eye color={theme.accentAlt} size={14} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.moreButton} onPress={() => handleRemove(item)}>
-                      <MoreVertical color={theme.textMuted} size={16} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.statusRow}>
-                    <CheckCircle2 color={theme.success} size={11} style={{ marginRight: 3 }} />
-                    <Text style={styles.statusText}>Hors ligne</Text>
-                  </View>
-=======
                   <TouchableOpacity style={styles.openIconButton} onPress={() => handleOpen(item)}>
                     <Eye color={theme.accentAlt} size={16} />
                   </TouchableOpacity>
@@ -241,7 +219,6 @@ export default function DownloadsScreen({ navigation }) {
                   <TouchableOpacity style={styles.moreButton} onPress={() => handleRemove(item)}>
                     <MoreVertical color={theme.textMuted} size={18} />
                   </TouchableOpacity>
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
                 </View>
               </TouchableOpacity>
             ))
@@ -331,37 +308,6 @@ const getStyles = (theme) => StyleSheet.create({
   emptyText: { color: theme.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 12, textAlign: 'center' },
   emptySubtext: { color: theme.textMuted, fontSize: 12, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 },
 
-<<<<<<< HEAD
-  // --- Cartes de fichiers réduites ---
-  documentCard: {
-    backgroundColor: theme.surface, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12,
-    borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 8,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  docCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 },
-  docIconBox: {
-    width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
-    marginRight: 10, borderWidth: 1,
-  },
-  docInfos: { flex: 1 },
-  docTitle: { fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginBottom: 1 },
-  docMeta: { fontSize: 10.5, color: theme.textSecondary, marginBottom: 3 },
-  docSubMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  fileTypeBadge: {
-    backgroundColor: theme.surfaceAlt, paddingHorizontal: 6, paddingVertical: 1,
-    borderRadius: 4, marginRight: 6, borderWidth: 1, borderColor: theme.borderStrong,
-  },
-  fileTypeText: { fontSize: 9, fontWeight: '700', color: theme.accentAlt },
-  docDetailsText: { fontSize: 10, color: theme.textMuted, marginRight: 6 },
-
-  docCardRight: { alignItems: 'flex-end', justifyContent: 'space-between' },
-  topRightActions: { flexDirection: 'row', alignItems: 'center', marginBottom: 3 },
-  openIconButton: {
-    width: 24, height: 24, borderRadius: 7, backgroundColor: theme.mode === 'dark' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(8, 145, 178, 0.1)',
-    justifyContent: 'center', alignItems: 'center', marginRight: 4,
-  },
-  statusRow: { flexDirection: 'row', alignItems: 'center' },
-=======
   documentCard: {
     backgroundColor: theme.surface, borderRadius: 16, padding: 14,
     borderWidth: 1, borderColor: theme.borderStrong, marginBottom: 12,
@@ -389,7 +335,6 @@ const getStyles = (theme) => StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', marginBottom: 6,
   },
   statusRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
   statusText: { fontSize: 9, color: theme.success, fontWeight: '600' },
   moreButton: { padding: 2 },
 
@@ -409,8 +354,4 @@ const getStyles = (theme) => StyleSheet.create({
     backgroundColor: theme.accentAlt, borderRadius: 10, paddingVertical: 10,
   },
   manageButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-<<<<<<< HEAD
 });
-=======
-});
->>>>>>> 87f6111 (v35 : bulletin en page principale, Master, spécialités)
