@@ -98,3 +98,10 @@ carte de test FedaPay (fournie dans leur documentation sandbox).
 
 **Backend** : `models/Paiement.js`, `services/fedapayService.js`, `controllers/paymentController.js`, `routes/paymentRoutes.js`, `tests/webhook.test.js`
 **Frontend** : `services/subscriptionService.js`, `screens/SubscriptionScreen.js` — accessible depuis l'accueil ("Abonnement") et depuis les écrans Bibliothèque/Révision quand aucun abonnement actif n'est détecté.
+
+## v39 — Tronc commun automatique + changement de parcours limité
+- Le « Tronc commun » n'est plus un choix (inscription, Mon parcours) : il s'ouvre automatiquement en Licence.
+- Licence et Master restent étanches (documents et bulletin). Les notes ne sont jamais supprimées au changement.
+- Nouveau : `PUT /api/auth/me/parcours` (faculté, cycle, option, spécialité). Quota réglable sur Render :
+  `PARCOURS_CHANGE_MAX` (défaut 2) et `PARCOURS_CHANGE_DAYS` (défaut 365). Le passage de semestre garde sa règle (120 jours).
+- Une correction faite par un admin ne consomme pas le quota. Sortir d'un ancien choix « Tronc commun » est gratuit.

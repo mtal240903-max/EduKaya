@@ -72,6 +72,13 @@ export const authService = {
     return data.user;
   },
 
+  // Changement de faculté / cycle / option / spécialité (limité côté serveur : 2 par 12 mois par défaut)
+  async changeParcours(payload) {
+    const data = await unwrap(api.put('/auth/me/parcours', payload));
+    await AsyncStorage.setItem('user', JSON.stringify(data.user));
+    return data.user;
+  },
+
   // Passage au semestre suivant (limité à une fois par période de 4 mois côté serveur)
   async nextSemester() {
     const data = await unwrap(api.post('/auth/me/next-semester'));

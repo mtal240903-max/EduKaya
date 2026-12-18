@@ -16,6 +16,7 @@ export default function AcademicProfileScreen({ navigation }) {
   const styles = getStyles(theme);
   const { user, updateLocalUser } = useAuth();
   const [advancing, setAdvancing] = useState(false);
+  const [changing, setChanging] = useState(false); // formulaire « Changer de parcours » ouvert
 
   const profil = user?.profil;
   const required = profil === 'required';
@@ -25,6 +26,28 @@ export default function AcademicProfileScreen({ navigation }) {
     updateLocalUser(updated);
     if (!required && navigation.canGoBack()) navigation.goBack();
   };
+
+  const quota = user?.quotaParcours;
+  const handleChange = (payload) => new Promise((resolve, reject) => {
+    Alert.alert(
+      'Changer de parcours ?',
+      `Tu n'auras accès qu'aux contenus et au bulletin du nouveau parcours. Tes notes actuelles ne sont pas supprimées : elles réapparaîtront si tu reviens. Il te restera ${Math.max(0, (quota?.restants ?? 1) - 1)} changement(s) sur ${quota?.max ?? 2} pour les ${Math.round((quota?.windowDays ?? 365) / 30)} prochains mois.`,
+      [
+        { text: 'Annuler', style: 'cancel', onPress: () => resolve() },
+        {
+          text: 'Confirmer',
+          onPress: async () => {
+            try {
+              const updated = await authService.changeParcours(payload);
+              updateLocalUser(updated);
+              setChanging(false);
+              resolve();
+            } catch (e) { reject(e); }
+          },
+        },
+      ]
+    );
+  });
 
   const handleNextSemester = () => {
     Alert.alert(
@@ -77,9 +100,37 @@ export default function AcademicProfileScreen({ navigation }) {
               {advancing ? <ActivityIndicator color={theme.mode === 'dark' ? '#070b14' : '#FFFFFF'} /> : <Text style={styles.primaryBtnText}>Passer au semestre suivant</Text>}
             </TouchableOpacity>
             <Text style={styles.hint}>
-              Tu vois ton semestre, les précédents et le suivant. Une erreur de faculté, d'option ou de semestre ?
-              Demande à un administrateur via Aide et support : il pourra la corriger.
+              Tu vois ton semestre, les précédents et le suivant. Le tronc commun de ta faculté s'ouvre automatiquement en Licence.
             </Text>
+
+            <View style={styles.sep} />
+            {changing ? (
+              <>
+                <Text style={styles.sectionTitle}>Changer de parcours</Text>
+                <Text style={styles.hint}>
+                  Faculté, cycle (Licence ou Master) ou option. {quota ? `Il te reste ${quota.restants} changement(s) sur ${quota.max} (période de ${Math.round(quota.windowDays / 30)} mois).` : ''}
+                </Text>
+                <AcademicProfileForm
+                  initial={{ faculte: user.faculte, option: user.option, specialite: user.specialite, semestreActuel: user.semestreActuel }}
+                  submitLabel="Valider le changement"
+                  onSubmit={handleChange}
+                />
+                <TouchableOpacity style={styles.laterBtn} onPress={() => setChanging(false)}>
+                  <Text style={styles.laterText}>Annuler</Text>
+                </TouchableOpacity>
+              </>
+            ) : quota && quota.restants <= 0 ? (
+              <Text style={styles.hint}>
+                Tu as utilisé tes {quota.max} changements de parcours.
+                {quota.prochainLe ? ` Prochain changement possible le ${new Date(quota.prochainLe).toLocaleDateString('fr-FR')}.` : ''}
+                {' '}Une erreur ? Demande à un administrateur via Aide et support.
+              </Text>
+            ) : (
+              <TouchableOpacity style={styles.secondaryBtn} onPress={() => setChanging(true)}>
+                <Text style={styles.secondaryBtnText}>Changer de faculté, de cycle ou d'option</Text>
+                {quota ? <Text style={styles.hint}>Il te reste {quota.restants} changement(s) sur {quota.max}.</Text> : null}
+              </TouchableOpacity>
+            )}
           </>
         ) : (
           <>
@@ -113,6 +164,10 @@ const getStyles = (theme) => StyleSheet.create({
   cardValue: { color: theme.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 2 },
   primaryBtn: { backgroundColor: theme.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   primaryBtnText: { color: theme.mode === 'dark' ? '#070b14' : '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
+  sep: { height: 1, backgroundColor: theme.border, marginVertical: 22 },
+  sectionTitle: { color: theme.textPrimary, fontSize: 16, fontWeight: 'bold' },
+  secondaryBtn: { borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: 'center', backgroundColor: theme.surfaceAlt },
+  secondaryBtnText: { color: theme.textPrimary, fontSize: 14, fontWeight: '600' },
   hint: { color: theme.textMuted, fontSize: 12, lineHeight: 18, marginTop: 14 },
   laterBtn: { alignItems: 'center', paddingVertical: 14, marginTop: 6 },
   laterText: { color: theme.textMuted, fontSize: 13 },

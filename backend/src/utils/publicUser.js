@@ -1,4 +1,5 @@
 const { profileState } = require('./academicAccess');
+const { parcoursQuota } = require('./parcoursChange');
 
 // 🟢 On renvoie `_id` (comme tout le reste de l'app) plutôt que `id`.
 // Les champs faculte/option peuvent être des ObjectId ou des documents peuplés
@@ -27,6 +28,8 @@ const publicUser = (user) => ({
   semestreChangeLe: user.semestreChangeLe || null,
   // 'complete' | 'legacy' (ancien compte, pas encore choisi) | 'required' (à choisir obligatoirement)
   profil: profileState(user),
+  // Changements de parcours restants (ex. 2 par 12 mois)
+  quotaParcours: user.role === 'student' ? parcoursQuota(user) : null,
 });
 
 module.exports = { publicUser };

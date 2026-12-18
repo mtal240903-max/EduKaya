@@ -51,7 +51,8 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
       setLoadingOptions(true);
       try {
         const res = await load('options', faculteId);
-        setOptions(res.items || []);
+        // Le « Tronc commun » n'est pas un choix : il s'ouvre automatiquement à tout étudiant de Licence de la faculté.
+        setOptions((res.items || []).filter((o) => !o.troncCommun));
       } catch (e) {
         setOptions([]);
       } finally {
@@ -157,7 +158,7 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
         <Text style={s.muted}>{cycle === 'master' ? 'Aucune option de Master dans cette faculté pour l\'instant.' : 'Aucune option de Licence dans cette faculté pour l\'instant.'}</Text>
       ) : (
         optionsOfCycle.map((o) => (
-          <Row key={o._id} label={o.troncCommun ? `${o.nom} (Licence 1)` : o.master ? `${o.nom} (Master)` : o.nom} selected={optionId === o._id} onPress={() => chooseOption(o._id)} />
+          <Row key={o._id} label={o.master ? `${o.nom} (Master)` : o.nom} selected={optionId === o._id} onPress={() => chooseOption(o._id)} />
         ))
       )}
 

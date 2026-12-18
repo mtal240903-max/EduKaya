@@ -27,6 +27,12 @@ const userSchema = new mongoose.Schema({
   specialite: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialite', default: null }, // Master seulement
   semestreActuel: { type: Number, min: 1, max: 12, default: null },
   semestreChangeLe: { type: Date, default: null }, // dernier choix / passage au semestre suivant
+  // Changements de faculté / cycle / option / spécialité faits PAR l'étudiant (limités : voir utils/parcoursChange.js).
+  // Ses notes de bulletin ne sont jamais supprimées : elles redeviennent visibles s'il revient dans l'ancien parcours.
+  parcoursChanges: {
+    type: [{ _id: false, le: { type: Date, required: true }, avant: { type: Object }, apres: { type: Object } }],
+    default: [],
+  },
 
   // 🟢 Zones de travail d'un administrateur : nœuds de la structure académique
   // (faculté, option, niveau, semestre ou matière) où il a le droit d'agir.

@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Option = require('../models/Option');
 const Specialite = require('../models/Specialite');
 const { publicUser } = require('../utils/publicUser');
+const { parcoursQuota, isParcoursChange } = require('../utils/parcoursChange');
 const { profileState, NEXT_SEMESTER_MIN_DAYS, MAX_SEMESTRE, maxSemestreFor } = require('../utils/academicAccess');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -76,6 +77,44 @@ exports.nextSemester = async (req, res) => {
     res.status(200).json({ status: 'success', message: `Tu es maintenant en semestre ${user.semestreActuel + 1}.`, user: await loadPublic(req.user.id) });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
+  }
+};
+
+// PUT /api/auth/me/parcours — l'étudiant CHANGE de faculté, de cycle (Licence/Master), d'option ou de spécialité.
+// Limité : PARCOURS_CHANGE_MAX changements par PARCOURS_CHANGE_DAYS jours. Body: { faculte, option, specialite?, semestre }
+exports.changeParcours = async (req, res) => {
+  try {
+    const user = req.user;
+    if (user.role !== 'student') return res.status(403).json({ status: 'error', message: 'Réservé aux comptes étudiants.' });
+    if (profileState(user) !== 'complete') {
+      return res.status(400).json({ status: 'error', message: "Choisis d'abord ton parcours." });
+    }
+    const nouveau = await validateParcours(req.body);
+    if (!isParcoursChange(user, nouveau)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Ta faculté, ton option et ta spécialité sont inchangées. Pour avancer, utilise « Passer au semestre suivant ».'
+      });
+    }
+    // Un ancien choix « Tronc commun » n'est pas un vrai parcours : le corriger ne consomme pas de changement.
+    const ancienne = await Option.findById(user.option).select('troncCommun').lean();
+    const gratuit = !!(ancienne && ancienne.troncCommun);
+    const quota = parcoursQuota(user);
+    if (!gratuit && quota.restants <= 0) {
+      return res.status(429).json({
+        status: 'error',
+        message: `Tu as déjà changé ${quota.max} fois de parcours sur les ${Math.round(quota.windowDays / 30)} derniers mois. Prochain changement possible le ${quota.prochainLe ? quota.prochainLe.toLocaleDateString('fr-FR') : 'plus tard'}. Une erreur ? Demande à un administrateur.`,
+        disponibleLe: quota.prochainLe
+      });
+    }
+    const avant = { faculte: user.faculte, option: user.option, specialite: user.specialite, semestreActuel: user.semestreActuel };
+    const maintenant = new Date();
+    const update = { ...nouveau, semestreChangeLe: maintenant };
+    if (!gratuit) update.$push = { parcoursChanges: { le: maintenant, avant, apres: nouveau } };
+    await User.findByIdAndUpdate(user.id, update);
+    res.status(200).json({ status: 'success', message: 'Parcours modifié.', user: await loadPublic(user.id) });
+  } catch (error) {
+    res.status(400).json({ status: 'error', message: error.message });
   }
 };
 
