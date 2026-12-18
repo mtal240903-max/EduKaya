@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 
 // En-tête commun à toutes les pages de l'app — avant ce composant, chaque écran
@@ -25,7 +26,8 @@ export default function AppHeader({
   rightActions = [],
 }) {
   const { theme } = useTheme();
-  const styles = getStyles(theme);
+  const insets = useSafeAreaInsets();
+  const styles = getStyles(theme, insets.top);
 
   const handleBack = () => {
     if (onBack) return onBack();
@@ -48,7 +50,7 @@ export default function AppHeader({
       ) : (
         <View style={styles.logoContainer}>
           <Image
-            source={require('../../assets/Logoo.jpeg')}
+            source={require('../../assets/Edukaya.png')}
             style={styles.logoIconImage}
             resizeMode="contain"
           />
@@ -79,13 +81,14 @@ export default function AppHeader({
   );
 }
 
-const getStyles = (theme) => StyleSheet.create({
+const getStyles = (theme, topInset) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingTop: Math.max(topInset, 8) + 8,
+    paddingBottom: 12,
     paddingHorizontal: 20,
-    paddingVertical: 12,
     backgroundColor: theme.background,
     borderBottomWidth: 1,
     borderBottomColor: theme.border,
