@@ -13,7 +13,7 @@ const { isCloudinaryConfigured } = require('../config/cloudinary');
 const { uploadBufferToCloudinary } = require('../utils/cloudinaryUpload');
 const { looksLikeImage } = require('../middleware/uploadMiddleware');
 const { zoneSetsFor } = require('../utils/adminZones');
-const { specialiteCondition } = require('../utils/academicAccess');
+const { specialiteCondition, guardStudentLevel } = require('../utils/academicAccess');
 
 // 🟢 Un seul contrôleur pour les 6 niveaux plutôt que 6 fichiers quasi identiques.
 // Chaque niveau connaît son modèle Mongoose, le nom du champ qui référence son
@@ -36,6 +36,7 @@ const LEVELS = {
 const EXTRA_FIELDS = {
   facultes:  { seuilValidation: { min: 0, max: 20 } },
   options:   { troncCommun: { boolean: true }, master: { boolean: true } },
+  niveaux:   { master: { boolean: true } },
   semestres: { numero: { min: 1, max: 12, integer: true, nullable: true } },
   matieres:  { credits: { min: 0 } },
   ecus:      { credits: { min: 0 }, poidsTD: { min: 0, max: 100 }, poidsDevoir: { min: 0, max: 100 } },
@@ -133,7 +134,15 @@ exports.getLevel = async (req, res) => {
       }
     }
 
-    const items = await level.Model.find(filter).sort({ nom: 1 });
+    // 🟢 Un étudiant ne liste la structure qu'à l'intérieur de son parcours et de son cycle.
+    let guard = { ok: true };
+    if (req.user.role === 'student') {
+      guard = await guardStudentLevel(req.user, req.params.level, req.query.parentId);
+      if (!guard.ok) return res.status(403).json({ status: 'error', message: guard.message });
+    }
+
+    let items = await level.Model.find(filter).sort({ nom: 1 });
+    if (guard.keep) items = items.filter((i) => guard.keep(i));
 
     // Crédits calculés : par UE (somme de ses ECU) et par semestre (somme de ses UE).
     let out = items;

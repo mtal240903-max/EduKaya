@@ -5,11 +5,15 @@ const root = require('path').resolve(__dirname, '../src');
 
 const OPTIONS = { O_zoo: { faculte: 'F1', tc: false }, O_tc: { faculte: 'F1', tc: true }, O_other: { faculte: 'F1', tc: false }, O_f2: { faculte: 'F2', tc: false }, O_master: { faculte: 'F1', tc: false, master: true } };
 const SPECS = { SP_A: 'O_master', SP_B: 'O_master' };
-const NIVEAUX = { N_tc1: 'O_tc', N_z2: 'O_zoo', N_o: 'O_other', N_m1: 'O_master' };
+const NIVEAUX = { N_tc1: 'O_tc', N_z2: 'O_zoo', N_o: 'O_other', N_m1: 'O_master', N_zm: 'O_zoo' };
+// Niveaux de Master rangés (par erreur ou par choix) sous une option de Licence : cycle porté par le niveau.
+const NIVEAU_DOC = { N_zm: { nom: 'Master 1', master: false } };
+const niveauDoc = (id) => ({ _id: id, option: NIVEAUX[id], nom: (NIVEAU_DOC[id] || {}).nom || 'Licence 1', master: !!(NIVEAU_DOC[id] || {}).master });
 const SEMESTRES = [
   { _id: 'S1', numero: 1, niveau: 'N_tc1' }, { _id: 'S2', numero: 2, niveau: 'N_tc1' },
   { _id: 'S3', numero: 3, niveau: 'N_z2' }, { _id: 'S4', numero: 4, niveau: 'N_z2' }, { _id: 'S5', numero: 5, niveau: 'N_z2' },
   { _id: 'Sx', numero: null, niveau: 'N_z2' }, { _id: 'S_o', numero: 1, niveau: 'N_o' },
+  { _id: 'ZM3', numero: 3, niveau: 'N_zm' },
   { _id: 'M1', numero: 1, niveau: 'N_m1' }, { _id: 'M2', numero: 2, niveau: 'N_m1' }, { _id: 'M3', numero: 3, niveau: 'N_m1' },
 ];
 const db = { updates: [], user: null };
@@ -24,8 +28,8 @@ const fakes = {
     find: (q) => chain(Object.keys(SPECS).filter((id) => SPECS[id] === q.option).map((id) => ({ _id: id }))),
   },
   [`${root}/models/Niveau.js`]: {
-    find: (q) => chain(Object.keys(NIVEAUX).filter((id) => q.option.$in.includes(NIVEAUX[id]))),
-    findById: (id) => chain(NIVEAUX[id] ? { option: NIVEAUX[id] } : null),
+    find: (q) => chain(Object.keys(NIVEAUX).filter((id) => q.option.$in.includes(NIVEAUX[id])).map(niveauDoc)),
+    findById: (id) => chain(NIVEAUX[id] ? niveauDoc(id) : null),
   },
   [`${root}/models/Semestre.js`]: { find: (q) => chain(SEMESTRES.filter((s) => q.niveau.$in.includes(s.niveau))) },
   [`${root}/models/User.js`]: {
@@ -153,6 +157,36 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   res = mkRes(); db.updates = []; db.user = master({ semestreActuel: 4, semestreChangeLe: new Date('2020-01-01') });
   await P.nextSemester({ user: db.user }, res);
   assert('Master S4 → dernier semestre, refusé', res.code === 400 && db.updates.length === 0);
+
+  // 🟢 Le cycle suit le niveau : un niveau « Master 1 » rangé sous l'option de Licence reste invisible en Licence.
+  set = await A.getAcademicSemestreIds(student({ semestreActuel: 3 }));
+  assert("Licence S3 : le semestre d'un niveau « Master 1 » n'est PAS accessible", !set.has('ZM3'));
+  assert('Licence S3 : ses vrais semestres restent accessibles (S3)', set.has('S3'));
+  let gate = await A.canBrowseChildren(student(), 'semestres', 'N_zm');
+  assert('navigation : le niveau « Master 1 » est refusé à un étudiant de Licence', gate.ok === false);
+  gate = await A.canBrowseChildren(student(), 'semestres', 'N_z2');
+  assert('navigation : son niveau de Licence reste ouvert', gate.ok === true);
+  assert('niveauIsMaster : nom « Master 2 », case cochée, nom neutre', A.niveauIsMaster({ nom: 'Master 2' }) && A.niveauIsMaster({ nom: 'X', master: true }) && !A.niveauIsMaster({ nom: 'Licence 3' }) && !A.niveauIsMaster({ nom: 'Mastering' }));
+  let g = await A.guardStudentLevel(student(), 'niveaux', 'O_master');
+  assert("liste des niveaux d'une option de Master : refusée en Licence", g.ok === false);
+  g = await A.guardStudentLevel(student(), 'niveaux', 'O_zoo');
+  assert('liste des niveaux de sa propre option : ouverte, « Master 1 » filtré', g.ok === true && g.keep(niveauDoc('N_z2')) && !g.keep(niveauDoc('N_zm')));
+  g = await A.guardStudentLevel(student(), 'semestres', 'N_m1');
+  assert("liste des semestres d'un niveau de Master : refusée en Licence", g.ok === false);
+  g = await A.guardStudentLevel(student(), 'matieres', 'M3');
+  assert("liste des UE d'un semestre de Master : refusée en Licence", g.ok === false);
+  g = await A.guardStudentLevel(student(), 'matieres', 'S3');
+  assert('liste des UE de son semestre : ouverte', g.ok === true);
+  g = await A.guardStudentLevel(student({ semestreActuel: 3 }), 'semestres', 'N_z2');
+  assert('semestres de son niveau : filtrés par la fenêtre (S5 absent, S3 présent)', g.ok && g.keep({ _id: 'S3' }) && !g.keep({ _id: 'S5' }));
+  g = await A.guardStudentLevel(student(), 'niveaux', undefined);
+  assert('sans parentId : refusé', g.ok === false);
+  g = await A.guardStudentLevel(student({ faculte: null, option: null, semestreActuel: null }), 'niveaux', 'O_master');
+  assert('ancien compte (legacy) : comportement inchangé', g.ok === true);
+  g = await A.guardStudentLevel(student(), 'options', 'F1');
+  assert('options / facultes restent libres (choix du parcours)', g.ok === true);
+  g = await A.guardStudentLevel(master(), 'niveaux', 'O_master');
+  assert('étudiant de Master : ses propres niveaux restent ouverts', g.ok === true && g.keep(niveauDoc('N_m1')));
 
   console.log(ok ? '\nTOUS LES TESTS PASSENT' : '\nÉCHECS');
   process.exit(ok ? 0 : 1);

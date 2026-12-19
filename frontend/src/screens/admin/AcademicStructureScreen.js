@@ -42,6 +42,7 @@ const EXTRA_FIELDS = {
     { key: 'troncCommun', label: 'Option « Tronc commun » (ouverte à toute la faculté)', type: 'bool' },
     { key: 'master', label: 'Option de Master (autre cycle : S1 à S4, sans le tronc commun)', type: 'bool' },
   ],
+  niveaux: [{ key: 'master', label: 'Niveau de Master (jamais visible par la Licence)', type: 'bool' }],
   facultes: [{ key: 'seuilValidation', label: 'Seuil de validation d’une UE (/20)', placeholder: '10' }],
   semestres: [{ key: 'numero', label: 'N° du semestre dans le cursus (1 à 6 en Licence, 1 à 4 en Master)', placeholder: '1' }],
   matieres: [{ key: 'credits', label: 'Crédits (seulement si l’UE n’a aucun ECU)', placeholder: '0', onlyIf: (item) => !item.ecuCount }],
@@ -55,6 +56,7 @@ const EXTRA_FIELDS = {
 // Petite ligne de résumé affichée sous le nom de chaque élément.
 function summaryOf(levelKey, item, specNames = {}) {
   if (levelKey === 'options') return item.troncCommun ? { text: 'Tronc commun · ouvert à toute la faculté' } : item.master ? { text: 'Master · semestres S1 à S4' } : null;
+  if (levelKey === 'niveaux') return item.master || /^\s*master\b/i.test(item.nom || '') ? { text: 'Cycle Master' } : { text: 'Cycle Licence (sauf si l’option est de Master)' };
   if (levelKey === 'facultes') return { text: `Seuil de validation : ${item.seuilValidation ?? 10}/20` };
   if (levelKey === 'semestres') {
     const total = item.creditsTotal || 0;
@@ -388,6 +390,9 @@ export default function AcademicStructureScreen({ navigation }) {
         )}
         {currentLevel.key === 'semestres' && (
           <ExtraInputs fields={EXTRA_FIELDS.semestres} values={newExtras} onChange={setNewExtras} />
+        )}
+        {(currentLevel.key === 'niveaux' || currentLevel.key === 'options') && (
+          <ExtraInputs fields={EXTRA_FIELDS[currentLevel.key]} values={newExtras} onChange={setNewExtras} />
         )}
         {currentLevel.key === 'matieres' && specs.length > 0 && (
           <SpecialitePicker specs={specs} value={newSpecs} onChange={setNewSpecs} />

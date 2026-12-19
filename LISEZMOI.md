@@ -115,3 +115,8 @@ carte de test FedaPay (fournie dans leur documentation sandbox).
 ## v42 — Inscription simplifiée
 - La page de création de compte ne demande plus le parcours (nom, e-mail, mot de passe, conditions seulement).
 - Après la connexion, l'accueil affiche un rappel « Complète ton profil » (faculté, cycle, option, semestre) ; l'écran Mon parcours n'est plus bloquant (« Plus tard » possible).
+
+## v43 — Le cycle suit le niveau (sécurité)
+- Un niveau est « de Master » s'il est coché Master (admin › Structure › Niveau › modifier), si son nom commence par « Master », ou s'il est sous une option de Master. Un étudiant de Licence ne voit plus ni ses semestres, ni ses UE, ni ses documents, ni son bulletin.
+- `GET /api/hierarchy/:level` ne liste plus pour un étudiant que son parcours et son cycle (niveaux, semestres, UE, ECU, chapitres).
+- Les facultés et options restent listées librement (choix du parcours).

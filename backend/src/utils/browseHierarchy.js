@@ -5,7 +5,7 @@ const Niveau = require('../models/Niveau');
 const Semestre = require('../models/Semestre');
 const Matiere = require('../models/Matiere');
 const { getAccessibleMatiereIds, getAccessibleSemestreIds } = require('./accessControl');
-const { profileState, allowedOptionIds, canBrowseChildren, specialiteCondition } = require('./academicAccess');
+const { profileState, allowedOptionIds, canBrowseChildren, specialiteCondition, niveauMatchesCycle, userIsMaster } = require('./academicAccess');
 
 // 🟢 Navigation selon la structure académique du Super Admin, partagée par la
 // Bibliothèque (on compte des documents) et la Révision (on compte des questions) :
@@ -62,7 +62,12 @@ async function browseHierarchy(req, res, { model, match, countField }) {
     if (def.parentField) filter[def.parentField] = parentId;
     // 🟢 Master : une UE propre à une autre spécialité n'apparaît pas dans la liste.
     if (levelName === 'matieres') Object.assign(filter, specialiteCondition(req.user) || {});
-    const items = await def.Model.find(filter).sort({ nom: 1 }).lean();
+    let items = await def.Model.find(filter).sort({ nom: 1 }).lean();
+    // 🟢 Les niveaux de Master n'apparaissent pas à un étudiant de Licence (le cycle suit le niveau).
+    if (levelName === 'niveaux' && req.user.role === 'student' && profileState(req.user) !== 'legacy') {
+      const master = await userIsMaster(req.user);
+      items = items.filter((n) => niveauMatchesCycle(n, master));
+    }
 
     const isStudent = req.user.role === 'student';
     const [accessibleMatiereIds, accessibleSemestreIds] = isStudent
