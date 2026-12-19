@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView, 
   Platform, 
   ScrollView,
+  Image,
   Alert 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -74,9 +75,7 @@ export default function RegisterScreen({ navigation }) {
 
           <View style={styles.headerContainer}>
             <View style={styles.logoRow}>
-              <View style={styles.logoIconPlaceholder}>
-                <Ionicons name="school" size={24} color="#00f2fe" />
-              </View>
+              <Image source={require('../../assets/Edukaya.png')} style={styles.logoImage} resizeMode="contain" />
               <Text style={styles.logoText}>Edukaya</Text>
             </View>
             <Text style={styles.tagline}>APPRENDRE • COMPRENDRE • RÉUSSIR</Text>
@@ -236,13 +235,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  logoIconPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0, 242, 254, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
+  logoImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     marginRight: 10,
   },
   logoText: {
@@ -255,7 +251,7 @@ const styles = StyleSheet.create({
     color: '#64748b',
     letterSpacing: 1.2,
     fontWeight: '600',
-    marginLeft: 46,
+    marginLeft: 54,
   },
   titleContainer: {
     marginBottom: 20,

@@ -32,8 +32,11 @@ import QuestionForm from './dashboard/QuestionForm';
 // AssignSubscriptionForm, QuestionForm), StatCard, les styles et les constantes
 // de périmètres (scopes) vivent chacun dans leur propre fichier. Ce composant ne
 // garde que la logique d'orchestration (onglets, chargement des données, actions).
-export default function AdminDashboardScreen({ navigation }) {
-  const { isSuperAdmin, hasScope, user: currentUser } = useAuth();
+// `mode="super"` (écran SuperAdminDashboard) = gestion globale, réservée au Super Admin.
+// Sans `mode` (écran AdminDashboard) = panneau Administrateur : contenus et utilisateurs de SA zone.
+export default function AdminDashboardScreen({ navigation, mode }) {
+  const { isSuperAdmin: isSuperRole, hasScope, user: currentUser } = useAuth();
+  const isSuperAdmin = isSuperRole && mode === 'super'; // droits « Super Admin » valables seulement dans son panneau
   const [tab, setTab] = useState('apercu'); // apercu | utilisateurs | documents | questions | administrateurs
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,9 +67,11 @@ export default function AdminDashboardScreen({ navigation }) {
       const tasks = {
         dashboard: adminService.getDashboard(),
         users: adminService.getUsers(),
-        documents: adminService.getDocumentsForModeration(),
-        questions: adminService.getQuestions(),
       };
+      if (!isSuperAdmin) {
+        tasks.documents = adminService.getDocumentsForModeration();
+        tasks.questions = adminService.getQuestions();
+      }
       if (isSuperAdmin) {
         tasks.administrators = adminService.getAdministrators();
         tasks.auditLog = adminService.getAuditLog({ limit: 30 });
@@ -83,8 +88,8 @@ export default function AdminDashboardScreen({ navigation }) {
 
       setStats(results.dashboard.stats);
       setUsers(results.users.users);
-      setDocuments(results.documents.documents);
-      setQuestions(results.questions.questions);
+      if (results.documents) setDocuments(results.documents.documents);
+      if (results.questions) setQuestions(results.questions.questions);
       if (results.administrators) setAdministrators(results.administrators.administrators);
       if (results.auditLog) setAuditLog(results.auditLog.logs);
       if (results.plans) setPlans(results.plans.plans);
@@ -340,7 +345,7 @@ export default function AdminDashboardScreen({ navigation }) {
             {isSuperAdmin ? 'Panneau Super-Admin 👑' : 'Panneau Administrateur 🔒'}
           </Text>
           <Text style={styles.headerSubtitle}>
-            {isSuperAdmin ? 'Accès total : rôles, utilisateurs, contenus' : 'Gestion des utilisateurs et des contenus'}
+            {isSuperAdmin ? 'Structure, administrateurs, rôles, abonnements' : 'Documents, questions et utilisateurs de ta zone'}
           </Text>
         </View>
       </View>
@@ -349,8 +354,8 @@ export default function AdminDashboardScreen({ navigation }) {
         {[
           { key: 'apercu', label: 'Aperçu', icon: 'stats-chart-outline', visible: true },
           { key: 'utilisateurs', label: 'Utilisateurs', icon: 'people-outline', visible: hasScope('utilisateurs') },
-          { key: 'documents', label: 'Modération', icon: 'document-text-outline', visible: hasScope('bibliotheque') },
-          { key: 'questions', label: 'Questions', icon: 'help-circle-outline', visible: hasScope('revision') },
+          { key: 'documents', label: 'Modération', icon: 'document-text-outline', visible: !isSuperAdmin && hasScope('bibliotheque') },
+          { key: 'questions', label: 'Questions', icon: 'help-circle-outline', visible: !isSuperAdmin && hasScope('revision') },
           { key: 'abonnements', label: 'Abonnements', icon: 'card-outline', visible: hasScope('abonnements') },
           { key: 'structure', label: 'Structure', icon: 'git-network-outline', visible: isSuperAdmin },
           { key: 'administrateurs', label: 'Administrateurs', icon: 'shield-outline', visible: isSuperAdmin },

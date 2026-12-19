@@ -40,7 +40,7 @@ const { semestreSpecialiteCredits } = require(`${root}/utils/ueCredits.js`);
   const mkRes = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
   let r = mkRes();
   await H.getPublicLevel({ params: { level: 'facultes' }, query: {} }, r);
-  assert('public : facultés actives renvoyées', r.code === 200 && r.body.items.length === 1 && seen.actif === true);
+  assert('public : facultés actives renvoyées', r.code === 200 && r.body.items.length === 1 && JSON.stringify(seen.actif) === JSON.stringify({ $ne: false }));
   r = mkRes();
   await H.getPublicLevel({ params: { level: 'matieres' }, query: {} }, r);
   assert('public : les UE (contenu) ne sont PAS exposées', r.code === 404);

@@ -29,21 +29,24 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
   const [semestre, setSemestre] = useState(initial?.semestreActuel || null);
   const [loading, setLoading] = useState(true);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await load('facultes');
-        setFacultes(res.items || []);
-      } catch (e) {
-        setError(e.message || 'Impossible de charger les facultés.');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  const [loadError, setLoadError] = useState('');
+  const loadFacultes = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await load('facultes');
+      setFacultes(res.items || []);
+    } catch (e) {
+      setLoadError(e.message || 'Impossible de charger les facultés. Vérifie ta connexion (le serveur peut mettre une minute à se réveiller).');
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { loadFacultes(); }, []);
 
   useEffect(() => {
     if (!faculteId) { setOptions([]); return; }
@@ -53,8 +56,10 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
         const res = await load('options', faculteId);
         // Le « Tronc commun » n'est pas un choix : il s'ouvre automatiquement à tout étudiant de Licence de la faculté.
         setOptions((res.items || []).filter((o) => !o.troncCommun));
+        setOptionsError('');
       } catch (e) {
         setOptions([]);
+        setOptionsError(e.message || 'Impossible de charger les options.');
       } finally {
         setLoadingOptions(false);
       }
@@ -133,7 +138,12 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
   return (
     <View>
       <Text style={s.label}>1. Ta faculté</Text>
-      {facultes.length === 0 ? <Text style={s.muted}>Aucune faculté disponible pour l'instant.</Text> : null}
+      {loadError ? (
+        <View>
+          <Text style={s.error}>{loadError}</Text>
+          <TouchableOpacity style={s.retry} onPress={loadFacultes}><Text style={s.retryText}>Réessayer</Text></TouchableOpacity>
+        </View>
+      ) : facultes.length === 0 ? <Text style={s.muted}>Aucune faculté disponible pour l'instant.</Text> : null}
       {facultes.map((f) => <Row key={f._id} label={f.nom} selected={faculteId === f._id} onPress={() => chooseFaculte(f._id)} />)}
 
       <Text style={s.label}>2. Ton cycle</Text>
@@ -154,6 +164,8 @@ export default function AcademicProfileForm({ initial, submitLabel = 'Enregistre
         <Text style={s.muted}>Choisis d'abord ta faculté et ton cycle.</Text>
       ) : loadingOptions ? (
         <ActivityIndicator color={c.accent} style={{ marginVertical: 12 }} />
+      ) : optionsError ? (
+        <Text style={s.error}>{optionsError}</Text>
       ) : optionsOfCycle.length === 0 ? (
         <Text style={s.muted}>{cycle === 'master' ? 'Aucune option de Master dans cette faculté pour l\'instant.' : 'Aucune option de Licence dans cette faculté pour l\'instant.'}</Text>
       ) : (
@@ -204,6 +216,8 @@ const getStyles = (c) => StyleSheet.create({
   chipText: { color: c.text, fontSize: 13, fontWeight: '600' },
   chipTextOn: { color: c.onAccent, fontWeight: 'bold' },
   error: { color: '#ef4444', fontSize: 12, marginTop: 14 },
+  retry: { alignSelf: 'flex-start', borderWidth: 1, borderColor: c.accent, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginTop: 8 },
+  retryText: { color: c.accent, fontSize: 13, fontWeight: '700' },
   submit: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 22 },
   submitText: { color: c.onAccent, fontSize: 14, fontWeight: 'bold' },
 });

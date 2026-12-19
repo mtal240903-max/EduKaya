@@ -18,6 +18,7 @@ import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import NotificationsSettingsScreen from './src/screens/NotificationsSettingsScreen';
 import HelpSupportScreen from './src/screens/HelpSupportScreen';
 import AdminDashboardScreen from './src/screens/admin/AdminDashboardScreen';
+import SuperAdminDashboardScreen from './src/screens/admin/SuperAdminDashboardScreen';
 import AcademicStructureScreen from './src/screens/admin/AcademicStructureScreen';
 import SubscriptionScreen from './src/screens/SubscriptionScreen';
 import AcademicProfileScreen from './src/screens/AcademicProfileScreen';
@@ -81,6 +82,7 @@ function AppShell() {
               <Stack.Screen name="NotificationsSettings" component={NotificationsSettingsScreen} />
               <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
               <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+              <Stack.Screen name="SuperAdminDashboard" component={SuperAdminDashboardScreen} />
               <Stack.Screen name="AcademicStructure" component={AcademicStructureScreen} />
               <Stack.Screen name="Subscription" component={SubscriptionScreen} />
               <Stack.Screen name="DocumentViewer" component={DocumentViewerScreen} />

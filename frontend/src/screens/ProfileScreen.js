@@ -201,27 +201,30 @@ export default function ProfileScreen({ navigation }) {
             </TouchableOpacity>
           </View>
 
-          {/* Panneau Admin / Super-Admin, visible uniquement selon le rôle réel */}
-          {isAdmin && (
+          {/* Panneaux d'administration : seul point d'entrée de l'application.
+              Administrateur → Panneau Administrateur. Super Admin → les deux panneaux, séparés. */}
+          {isAdmin && [
+            ...(isSuperAdmin ? [{ route: 'SuperAdminDashboard', titre: 'Panneau Super-Admin', sous: 'Structure, administrateurs, utilisateurs, abonnements' }] : []),
+            { route: 'AdminDashboard', titre: 'Panneau Administrateur', sous: 'Documents, questions, utilisateurs et abonnements de ma zone' },
+          ].map((p) => (
             <TouchableOpacity
+              key={p.route}
               style={styles.adminCard}
-              onPress={() => navigation && navigation.navigate('AdminDashboard')}
+              onPress={() => navigation && navigation.navigate(p.route)}
               activeOpacity={0.8}
             >
               <View style={styles.adminCardLeft}>
                 <View style={styles.adminIconBox}>
                   <ShieldCheck color={theme.accentAlt} size={20} />
                 </View>
-                <View>
-                  <Text style={styles.adminCardTitle}>
-                    {isSuperAdmin ? 'Panneau Super-Admin' : 'Panneau Administrateur'}
-                  </Text>
-                  <Text style={styles.adminCardSubtitle}>Gestion globale et publication des ressources</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.adminCardTitle}>{p.titre}</Text>
+                  <Text style={styles.adminCardSubtitle}>{p.sous}</Text>
                 </View>
               </View>
               <ChevronRight color={theme.accentAlt} size={18} />
             </TouchableOpacity>
-          )}
+          ))}
 
           {/* Carte Progression globale avec 4 mini-blocs de stats — données réelles
               (bibliothèque, téléchargements hors-ligne, moteur de révision SM-2) */}

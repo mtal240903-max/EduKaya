@@ -264,20 +264,6 @@ export default function HomeScreen({ navigation }) {
             </TouchableOpacity>
           )}
 
-          {isAdmin && (
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => navigation && navigation.navigate('AdminDashboard')}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.quickIconContainer, { backgroundColor: 'rgba(0, 242, 254, 0.15)' }]}>
-                <Ionicons name="shield-checkmark-outline" size={22} color="#00f2fe" />
-              </View>
-              <Text style={styles.quickCardTitle}>Espace Admin</Text>
-              <Text style={styles.quickCardSubtitle}>Gérer la plateforme</Text>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} style={styles.cardArrow} />
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Section Documents récents */}

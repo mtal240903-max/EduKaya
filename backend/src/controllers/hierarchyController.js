@@ -100,7 +100,8 @@ exports.getPublicLevel = async (req, res) => {
       return res.status(404).json({ status: 'error', message: 'Niveau inconnu.' });
     }
     const level = LEVELS[key];
-    const filter = { actif: true };
+    // $ne:false : un ancien document sans champ `actif` reste visible (seul un `actif: false` explicite le masque).
+    const filter = { actif: { $ne: false } };
     if (level.parentField) {
       if (!req.query.parentId) return res.status(400).json({ status: 'error', message: 'parentId requis.' });
       filter[level.parentField] = req.query.parentId;

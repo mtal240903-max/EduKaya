@@ -105,3 +105,9 @@ carte de test FedaPay (fournie dans leur documentation sandbox).
 - Nouveau : `PUT /api/auth/me/parcours` (faculté, cycle, option, spécialité). Quota réglable sur Render :
   `PARCOURS_CHANGE_MAX` (défaut 2) et `PARCOURS_CHANGE_DAYS` (défaut 365). Le passage de semestre garde sa règle (120 jours).
 - Une correction faite par un admin ne consomme pas le quota. Sortir d'un ancien choix « Tronc commun » est gratuit.
+
+## v41 — Panneaux séparés, logo à l'inscription, inscription plus robuste
+- Panneau Administrateur (documents, questions, utilisateurs, abonnements de sa zone) et Panneau Super-Admin (structure, administrateurs, rôles, abonnements) sont deux écrans distincts.
+- Le raccourci « Espace Admin » est retiré de l'accueil : l'unique entrée est le Profil (le Super Admin y voit les deux panneaux).
+- Logo officiel (Logoo.jpeg) sur la page de création de compte.
+- Inscription : erreur de chargement visible avec bouton « Réessayer » ; un document sans champ `actif` reste visible.
