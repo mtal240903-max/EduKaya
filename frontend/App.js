@@ -35,9 +35,8 @@ function AppShell() {
   const navigationRef = useNavigationContainerRef();
 
   // La bulle de navigation flottante ne doit apparaître que dans l'app connectée
-  // 🟢 Compte étudiant récent sans parcours : seul l'écran de choix du parcours est accessible.
-  const needsProfile = isAuthenticated && user?.role === 'student' && user?.profil === 'required';
-  const showNavbar = isAuthenticated && !needsProfile && !['Login', 'Register', 'AcademicProfile'].includes(currentRoute);
+  // Un compte récent sans parcours n'est plus bloqué : l'accueil lui rappelle de compléter son parcours.
+  const showNavbar = isAuthenticated && !['Login', 'Register', 'AcademicProfile'].includes(currentRoute);
 
   if (isLoading || !themeReady) {
     return (
@@ -66,9 +65,7 @@ function AppShell() {
           initialRouteName={isAuthenticated ? 'Home' : 'Login'}
           screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}
         >
-          {needsProfile ? (
-            <Stack.Screen name="AcademicProfile" component={AcademicProfileScreen} />
-          ) : isAuthenticated ? (
+          {isAuthenticated ? (
             <>
               <Stack.Screen name="Home" component={HomeScreen} />
               <Stack.Screen name="AcademicProfile" component={AcademicProfileScreen} />

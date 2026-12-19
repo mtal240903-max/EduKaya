@@ -10,13 +10,12 @@ import {
   Platform, 
   ScrollView,
   Image,
-  Alert 
+  ActivityIndicator,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
-import hierarchyService from '../services/hierarchyService';
-import AcademicProfileForm from '../components/AcademicProfileForm';
 
 export default function RegisterScreen({ navigation }) {
   const { updateLocalUser } = useAuth();
@@ -27,33 +26,31 @@ export default function RegisterScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  // Appelé par le formulaire de parcours (faculté, cycle, option, semestre) une fois celui-ci complet.
-  // Les erreurs sont lancées : le formulaire les affiche sous son bouton.
-  const handleRegister = async (parcours) => {
+  const handleRegister = async () => {
+    setError('');
     if (!nom.trim() || !email.trim() || !password || !confirmPassword) {
-      throw new Error('Veuillez remplir tous les champs obligatoires (nom, e-mail, mot de passe).');
+      return setError('Veuillez remplir tous les champs obligatoires (nom, e-mail, mot de passe).');
     }
-    if (password !== confirmPassword) {
-      throw new Error('Les mots de passe ne correspondent pas.');
-    }
-    if (!acceptTerms) {
-      throw new Error("Veuillez accepter les conditions d'utilisation.");
-    }
+    if (password.length < 8) return setError('Le mot de passe doit contenir au moins 8 caractères.');
+    if (password !== confirmPassword) return setError('Les mots de passe ne correspondent pas.');
+    if (!acceptTerms) return setError("Veuillez accepter les conditions d'utilisation.");
 
-    // 1. Création du compte : la session est enregistrée (jeton), sans encore ouvrir l'app...
-    const data = await authService.register({
-      nom: nom.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-    });
-    // 2. ...puis le parcours choisi, pour entrer directement dans l'app avec un profil complet.
-    //    Si cet envoi échouait, l'app redemande le parcours à l'écran suivant (obligatoire).
-    let finalUser = data.user;
+    setSubmitting(true);
     try {
-      finalUser = await authService.setAcademic(parcours);
-    } catch (e) { /* écran « Mon parcours » obligatoire juste après */ }
-    updateLocalUser(finalUser);
+      const data = await authService.register({ nom: nom.trim(), email: email.trim().toLowerCase(), password });
+      updateLocalUser(data.user); // ouvre l'application ; l'accueil invite à compléter le parcours
+      Alert.alert(
+        'Compte créé 🎉',
+        'Dernière étape : indique ta faculté, ton cycle (Licence ou Master), ton option et ton semestre. Tu retrouveras le rappel sur l\'accueil (ou dans Profil › Mon parcours).'
+      );
+    } catch (e) {
+      setError(e?.message || 'Impossible de créer le compte. Vérifie ta connexion et réessaie.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -162,14 +159,20 @@ export default function RegisterScreen({ navigation }) {
               </Text>
             </View>
 
-            {/* Parcours : faculté, cycle (Licence / Master), option, semestre actuel */}
-            <Text style={styles.sectionTitle}>Ton parcours</Text>
-            <AcademicProfileForm
-              colors={{ text: '#e2e8f0', muted: '#94a3b8', border: '#1e293b', surface: '#0b1120', accent: '#00f2fe', onAccent: '#070b14' }}
-              loadLevel={hierarchyService.getPublicLevel}
-              submitLabel="Créer mon compte →"
-              onSubmit={handleRegister}
-            />
+            <Text style={styles.noteText}>
+              Ton parcours (faculté, cycle, option, semestre) te sera demandé juste après ta première connexion.
+            </Text>
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+            <TouchableOpacity
+              style={[styles.submitButton, submitting && { opacity: 0.6 }]}
+              onPress={handleRegister}
+              disabled={submitting}
+              activeOpacity={0.85}
+            >
+              {submitting ? <ActivityIndicator color="#070b14" /> : <Text style={styles.submitText}>Créer mon compte →</Text>}
+            </TouchableOpacity>
 
           </View>
 
@@ -188,7 +191,10 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 8 },
+  noteText: { color: '#94a3b8', fontSize: 12, lineHeight: 17, marginTop: 6, marginBottom: 14 },
+  errorText: { color: '#ff6b6b', fontSize: 13, marginBottom: 12 },
+  submitButton: { backgroundColor: '#00f2fe', borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: '#070b14', fontSize: 16, fontWeight: 'bold' },
   container: {
     flex: 1,
     backgroundColor: '#070b14',

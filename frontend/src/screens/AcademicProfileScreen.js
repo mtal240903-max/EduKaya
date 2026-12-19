@@ -7,10 +7,10 @@ import AcademicProfileForm from '../components/AcademicProfileForm';
 import authService from '../services/authService';
 
 // « Mon parcours » : faculté, option, semestre actuel.
-//  - profil 'required' (compte récent) : choix obligatoire, pas de retour possible ;
-//  - profil 'legacy'  (ancien compte)   : choix proposé, avec « Plus tard » ;
-//  - profil 'complete'                  : récapitulatif + « Passer au semestre suivant ».
-// Un choix déjà fait ne se modifie pas ici : il faut demander à un administrateur.
+//  - profil 'required' (compte récent) : on invite à choisir son parcours (rappel sur l'accueil), avec « Plus tard » ;
+//  - profil 'legacy'  (ancien compte)   : même chose, l'accès actuel est conservé en attendant ;
+//  - profil 'complete'                  : récapitulatif, « Passer au semestre suivant » et
+//    « Changer de faculté, de cycle ou d'option » (nombre de changements limité).
 export default function AcademicProfileScreen({ navigation }) {
   const { theme } = useTheme();
   const styles = getStyles(theme);
@@ -24,7 +24,7 @@ export default function AcademicProfileScreen({ navigation }) {
   const handleSubmit = async (payload) => {
     const updated = await authService.setAcademic(payload);
     updateLocalUser(updated);
-    if (!required && navigation.canGoBack()) navigation.goBack();
+    if (navigation.canGoBack()) navigation.goBack();
   };
 
   const quota = user?.quotaParcours;
@@ -134,14 +134,12 @@ export default function AcademicProfileScreen({ navigation }) {
           </>
         ) : (
           <>
-            {!required && (
-              <Text style={styles.hint}>
-                Choisis ta faculté, ton option et ton semestre : l'app t'ouvrira les contenus qui te concernent.
-                Une fois enregistré, ce choix ne se modifie plus seul.
-              </Text>
-            )}
+            <Text style={styles.hint}>
+              Choisis ta faculté, ton cycle (Licence ou Master), ton option et ton semestre : l'app t'ouvrira les contenus qui te concernent.
+              Tu pourras changer de parcours plus tard, un nombre limité de fois.
+            </Text>
             <AcademicProfileForm submitLabel="Enregistrer mon parcours" onSubmit={handleSubmit} />
-            {!required && (
+            {navigation.canGoBack() && (
               <TouchableOpacity style={styles.laterBtn} onPress={() => navigation.goBack()}>
                 <Text style={styles.laterText}>Plus tard</Text>
               </TouchableOpacity>

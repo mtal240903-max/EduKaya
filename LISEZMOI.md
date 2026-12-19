@@ -111,3 +111,7 @@ carte de test FedaPay (fournie dans leur documentation sandbox).
 - Le raccourci « Espace Admin » est retiré de l'accueil : l'unique entrée est le Profil (le Super Admin y voit les deux panneaux).
 - Logo officiel (Logoo.jpeg) sur la page de création de compte.
 - Inscription : erreur de chargement visible avec bouton « Réessayer » ; un document sans champ `actif` reste visible.
+
+## v42 — Inscription simplifiée
+- La page de création de compte ne demande plus le parcours (nom, e-mail, mot de passe, conditions seulement).
+- Après la connexion, l'accueil affiche un rappel « Complète ton profil » (faculté, cycle, option, semestre) ; l'écran Mon parcours n'est plus bloquant (« Plus tard » possible).
